@@ -1,9 +1,9 @@
 {
   "url": "https://dglowinski.github.io/seria/",
-  "ranAt": "2026-11-18T15:24:27.727Z",
+  "ranAt": "2026-11-26T16:54:31.950Z",
   "browser": "Google Chrome (headless), Pixel 7 profile",
-  "total": 36,
-  "passed": 36,
+  "total": 41,
+  "passed": 41,
   "results": [
     {
       "name": "the address answers over HTTPS",
@@ -116,6 +116,16 @@
       "detail": ""
     },
     {
+      "name": "the workout shows a small clock for the whole session",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the list of exercises in a workout opens, with a row for each",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "the new screens are in the release: weights, activities, the long view, optional extras, pairs, the model thinking",
       "ok": true,
       "detail": ""
@@ -131,7 +141,7 @@
       "detail": ""
     },
     {
-      "name": "the release is version 1.11.0, and the coach is sent the workouts on record and where the cycle stands",
+      "name": "the release is version 1.12.0, and the coach is sent the workouts on record and where the cycle stands",
       "ok": true,
       "detail": ""
     },
@@ -142,6 +152,11 @@
     },
     {
       "name": "the release has what 1.11 added: the exercises in 3D, the modelled figure, and the flat drawings to fall back on",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the release has what 1.12 added: history by exercise and machine, the supplement plan with its rules, a finished exercise that opens, the workout clock",
       "ok": true,
       "detail": ""
     },
@@ -177,6 +192,16 @@
     },
     {
       "name": "Settings has the switch between the 3D figure and the flat drawings, on",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the Plan tab leads to the supplement plan, which is written in one tap and says it is not medical advice",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "History offers its three views once a workout is on record",
       "ok": true,
       "detail": ""
     },
