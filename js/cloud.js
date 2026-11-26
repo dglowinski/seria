@@ -5,7 +5,7 @@
 // merged: the newer main record wins, and sessions are combined one by one.
 //
 // Layout in the viewer's private space:
-//   data/users/<id>/main                 profile, plan, equipment, weights, chat
+//   data/users/<id>/main                 profile, plan, equipment, weights, supplements, chat
 //   data/users/<id>/main/sessions/<sid>  one record per workout
 
 import { runtime } from './platform.js';
@@ -20,7 +20,7 @@ function setStatus(status, error = '') {
   for (const fn of listeners) fn(cloud);
 }
 
-const MAIN_KEYS = ['schema', 'updatedAt', 'erasedAt', 'profile', 'equipment', 'plan', 'planBefore', 'weights', 'deletedSessions', 'activeSessionId', 'chat', 'proposals'];
+const MAIN_KEYS = ['schema', 'updatedAt', 'erasedAt', 'profile', 'equipment', 'plan', 'planBefore', 'weights', 'supplements', 'deletedSessions', 'activeSessionId', 'chat', 'proposals'];
 const plain = (o) => JSON.parse(JSON.stringify(o));
 const mainDoc = (s) => plain(Object.fromEntries(MAIN_KEYS.map((k) => [k, s[k]])));
 
@@ -58,7 +58,8 @@ export function mergeStates(local, remoteMain, remoteSessions) {
   const remoteNewer = !!remoteMain && (adoptRemote || (remoteMain.updatedAt || 0) > (local.updatedAt || 0));
   const main = remoteNewer ? remoteMain : local;
   const state = {
-    ...Object.fromEntries(MAIN_KEYS.map((k) => [k, main[k]])),
+    // A cloud record written by an older version of the app lacks the newer parts; those stay as this device has them.
+    ...Object.fromEntries(MAIN_KEYS.map((k) => [k, main[k] === undefined ? local[k] : main[k]])),
     deletedSessions: [...deleted],
     sessions: [...byId.values()].sort((a, b) => a.startedAt - b.startedAt),
   };

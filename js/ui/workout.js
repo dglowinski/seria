@@ -12,7 +12,7 @@
 // The plan is where the workout starts, not a fence around it: one more set of
 // an exercise, or another exercise altogether, can be added by hand at any time.
 
-import { html, useState, useEffect, useRef, useStore, Sheet, Dock, Icon, clock, go, toast, NumberInput, restText, flags } from './kit.js';
+import { html, useState, useEffect, useRef, useStore, Sheet, Dock, Icon, clock, upClock, go, toast, NumberInput, restText, flags } from './kit.js';
 import * as store from '../store.js';
 import * as S from '../domain/session.js';
 import { fmtLoad, fmtLoadShort, num, optionalMinutes, pairRestSec, handEntry } from '../domain/planner.js';
@@ -24,6 +24,7 @@ import { StepPicker, loadLabel } from './weights.js';
 import { ProgressSteps } from './past.js';
 import { ExercisePicker } from './pick.js';
 import { Motion, MotionNote } from './motion.js';
+import { LastTime, HistorySheet } from './lifts.js';
 import { moveFor } from '../domain/moves.js';
 import { describeChange } from '../domain/progression.js';
 import { afterSetSaved, afterWorkout, rememberWeight } from '../ai/coach.js';
@@ -116,11 +117,13 @@ function LastSet({ last, onAdjust, onUndo }) {
 }
 
 function EditSet({ ex, st, index, onSave, onClose }) {
-  const [reps, setReps] = useState(st.actual.reps);
-  const [load, setLoad] = useState(st.actual.load);
-  const [rir, setRir] = useState(st.actual.rir);
+  // A set that was skipped has nothing recorded yet: it starts from the plan, and saving records it as done.
+  const was = st.actual || { reps: st.planned.reps, load: st.target.load, rir: null };
+  const [reps, setReps] = useState(was.reps);
+  const [load, setLoad] = useState(was.load);
+  const [rir, setRir] = useState(was.rir);
   return html`<${Sheet} title=${`Correct set ${index + 1}`} onClose=${onClose}>
-    <p class="small muted">${ex.name}. Plan: ${st.planned.reps} reps${st.planned.load != null ? ` at ${fmtLoadShort(ex.loadType, st.planned.load)}` : ''}.</p>
+    <p class="small muted">${ex.name}. Plan: ${st.planned.reps} reps${st.planned.load != null ? ` at ${fmtLoadShort(ex.loadType, st.planned.load)}` : ''}.${st.status === 'skipped' ? ' It is down as skipped. Saving records it as done.' : ''}</p>
     <label class="field"><span>Reps done</span><${NumberInput} id="edit-reps" wide value=${reps} onChange=${(v) => setReps(Math.round(v))} label="Reps done" /></label>
     <label class="field"><span>${LOAD_TYPES[ex.loadType].pick}</span><${NumberInput} id="edit-load" wide value=${load ?? 0} onChange=${setLoad} label="Weight" /></label>
     <div class="field"><span>Reps left in the tank (optional)</span>
@@ -294,7 +297,11 @@ export function Workout() {
   const subs = sheet === 'busy' ? substitutesFor(state.equipment, (ex.swappedFrom || ex).exerciseId, {
     exclude: session.exercises.map((x) => x.exerciseId), avoid: state.profile.avoid, avoidTags: state.profile.avoidTags,
   }) : [];
-  const editing = sheet?.edit != null ? ex.sets[sheet.edit] : null;
+  // A set being corrected: one of the exercise on screen, or of any other exercise opened from the list.
+  const editEx = sheet?.edit != null ? session.exercises[sheet.ex ?? exIdx] : null;
+  const editing = editEx ? editEx.sets[sheet.edit] : null;
+  const total = Math.max(now, Date.now()) - session.startedAt; // the whole workout so far
+  const totalClock = html`<small class="total" data-testid="total-time" aria-label="Total workout time">${upClock(total)}</small>`;
   const thisLift = exerciseById(state.equipment, ex.exerciseId);
   const machine = machineForExercise(state.equipment, thisLift);
   const look = sketchForExercise(state.equipment, thisLift); // what the equipment looks like, for finding it
@@ -311,18 +318,20 @@ export function Workout() {
     <//>`;
 
   const allSheet = sheet === 'all' && html`<${Sheet} title="This workout" onClose=${() => setSheet(null)}>
-      <p class="small muted">${c.done} of ${c.total} sets done. Tap an exercise to go to it.</p>
+      <p class="small muted">${c.done} of ${c.total} sets done. Tap an exercise to go to it. A finished one opens, so you can correct its sets.</p>
       <div class="stack" data-testid="overview">
         ${session.exercises.map((x, i) => {
           const d = x.sets.filter((st) => st.status === 'done').length;
           const pending = x.sets.some((st) => st.status === 'pending');
           const here = i === exIdx && phase !== 'optional';
           const status = here ? 'Now' : x.dropped ? 'Dropped' : !pending ? 'Done' : x.postponed ? 'Later' : 'To do';
-          return html`<button class=${`row ${here ? 'on' : ''}`} disabled=${!pending || here}
-            onClick=${() => { cancelBeep(); put(S.goToExercise(session, i)); setSheet(null); }}>
-            <span class="stack tight grow"><b>${i + 1}. ${x.name}</b><span class="sub">${d} of ${x.sets.length} sets done${x.pair && session.exercises[S.mateIdx(session, i, false)] ? ` · in turns with ${session.exercises[S.mateIdx(session, i, false)].name}` : ''}${x.optional ? ' · optional extra' : ''}${x.added ? ' · added by hand' : ''}${x.swappedFrom ? ` · swapped in for ${x.swappedFrom.name}` : ''}</span></span>
+          // One that still has sets to do is gone to. One that is finished opens, so its sets can be corrected at any time.
+          return html`<button class=${`row ${here ? 'on' : ''}`} disabled=${here} data-testid="overview-row" data-status=${status}
+            onClick=${() => { if (pending) { cancelBeep(); put(S.goToExercise(session, i)); setSheet(null); } else setSheet({ look: i }); }}>
+            <span class="stack tight grow"><b>${i + 1}. ${x.name}</b><span class="sub">${d} of ${x.sets.length} sets done${x.pair && session.exercises[S.mateIdx(session, i, false)] ? ` · in turns with ${session.exercises[S.mateIdx(session, i, false)].name}` : ''}${x.optional ? ' · optional extra' : ''}${x.added ? ' · added by hand' : ''}${x.swappedFrom ? ` · swapped in for ${x.swappedFrom.name}` : ''}${!pending ? ' · tap to see or correct' : ''}</span></span>
             <span class=${`tag ${status === 'Now' || status === 'Done' ? 'good' : ''}`}>${status}</span>
-          </button>`;
+          </button>
+          ${pending && !here && d > 0 && html`<button class="past-more" style="align-self:flex-start" data-testid="overview-correct" onClick=${() => setSheet({ look: i })}>Correct the ${d === 1 ? 'set' : `${d} sets`} done of ${x.name}</button>`}`;
         })}
       </div>
       ${offer.length > 0 && html`<div class="stack" data-testid="overview-optional">
@@ -349,13 +358,30 @@ export function Workout() {
       intro=${phase === 'optional' ? 'It comes up now.' : 'It joins the end of this workout. Sets and reps follow your plan where it has the exercise.'}
       onPick=${addPicked} onClose=${() => setSheet(null)} />`;
 
+  // One exercise of the workout, opened from the list: its sets, each one a tap away from being corrected.
+  const lookEx = sheet?.look != null ? session.exercises[sheet.look] : null;
+  const lookSheet = lookEx && html`<${Sheet} title=${lookEx.name} onClose=${() => setSheet(null)}>
+      <p class="small muted">${lookEx.sets.filter((st) => st.status === 'done').length} of ${lookEx.sets.length} sets done${lookEx.dropped ? ' · dropped for today' : ''}. Tap a set to correct it.</p>
+      <div class="sets" data-testid="look-sets">
+        ${lookEx.sets.map((st, i) => html`<button class=${`set ${st.status === 'skipped' ? 'skipped' : ''}`} disabled=${st.status === 'pending'} data-testid="look-set"
+          onClick=${() => setSheet({ edit: i, ex: sheet.look, from: 'look' })} aria-label=${`Set ${i + 1}: ${setLine(lookEx, st)}${st.status === 'pending' ? '' : '. Tap to correct'}`}>
+          <span class="k">Set ${i + 1}</span><span>${setLine(lookEx, st)}</span><span class="k">${st.status === 'pending' ? '' : 'Edit'}</span></button>`)}
+      </div>
+      <${LastTime} sessions=${state.sessions} exerciseId=${lookEx.exerciseId} skip=${session.id} onOpen=${() => setSheet({ history: lookEx.exerciseId, name: lookEx.name })} />
+      <button class="cta ghost" data-testid="look-more" onClick=${() => oneMoreSet(sheet.look)}>One more set of ${lookEx.name}</button>
+      <button class="cta ghost" onClick=${() => setSheet('all')}>Back to the list</button>
+    <//>`;
+  const editSheet = editing && editing.status !== 'pending' && html`<${EditSet} ex=${editEx} st=${editing} index=${sheet.edit} onClose=${() => setSheet(sheet.from === 'look' ? { look: sheet.ex } : null)}
+      onSave=${(a) => { put(S.editSet(session, sheet.ex ?? exIdx, sheet.edit, a)); setSheet(sheet.from === 'look' ? { look: sheet.ex } : null); toast('Set corrected'); }} />`;
+  const historySheet = sheet?.history && html`<${HistorySheet} exerciseId=${sheet.history} name=${sheet.name} skip=${session.id} onClose=${() => setSheet(null)} />`;
+
   // Every planned set is done and the session has optional extras: offer them, or finish.
   if (phase === 'optional') {
     return html`
       <header class="top">
         <div class="top-title">
           <button class="icon-btn" aria-label="End workout" onClick=${() => setSheet('end')}><${Icon} name="close" /></button>
-          <div class="stack tight"><b>Workout</b></div>
+          <div class="stack tight"><b>Workout</b></div>${totalClock}
         </div>
         <button class="chip" data-testid="progress" aria-label="See the whole workout" onClick=${() => setSheet('all')}>All sets done ▾</button>
       </header>
@@ -381,7 +407,10 @@ export function Workout() {
       ${endSheet}
       ${allSheet}
       ${addSheet}
-      ${pickSheet}`;
+      ${pickSheet}
+      ${lookSheet}
+      ${editSheet}
+      ${historySheet}`;
   }
 
   // The band at the top, which stays put while the page scrolls. During a rest it
@@ -399,7 +428,7 @@ export function Workout() {
       <div class="spread">
         <div class="top-title">
           <button class="icon-btn" aria-label="End workout" onClick=${() => setSheet('end')}><${Icon} name="close" /></button>
-          <div class="stack tight"><b>${resting ? 'Rest' : 'Workout'}</b></div>
+          <div class="stack tight"><b>${resting ? 'Rest' : 'Workout'}</b></div>${totalClock}
         </div>
         <button class="chip" data-testid="progress" aria-label="See the whole workout" onClick=${() => setSheet('all')}>Exercise ${exIdx + 1} of ${session.exercises.length} ▾</button>
       </div>
@@ -472,6 +501,7 @@ export function Workout() {
 
       <${SetList} ex=${ex} nowIdx=${setIdx} onEdit=${(i) => setSheet({ edit: i })} />
 
+      <${LastTime} sessions=${state.sessions} exerciseId=${ex.exerciseId} skip=${session.id} onOpen=${() => setSheet({ history: ex.exerciseId, name: ex.name })} />
       <${ProgressSteps} key=${ex.exerciseId} sessions=${state.sessions} exerciseId=${ex.exerciseId} loadType=${ex.loadType} skip=${session.id}
         now=${{ reps: ex.sets[0]?.planned?.reps ?? null, load: ex.sets[0]?.planned?.load ?? null }} />
 
@@ -524,8 +554,9 @@ export function Workout() {
     ${addSheet}
     ${pickSheet}
 
-    ${editing?.actual && html`<${EditSet} ex=${ex} st=${editing} index=${sheet.edit} onClose=${() => setSheet(null)}
-      onSave=${(a) => { put(S.editSet(session, exIdx, sheet.edit, a)); setSheet(null); toast('Set corrected'); }} />`}
+    ${lookSheet}
+    ${editSheet}
+    ${historySheet}
   `;
 }
 

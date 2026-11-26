@@ -7,6 +7,7 @@
 
 import { emptyProfile, upgradePlan, fillOptional, fillPairs, knownWeights, fillLoads } from './domain/planner.js';
 import { emptyEquipment } from './domain/catalog.js';
+import { emptySupplements, hydrateSupplements } from './domain/supplements.js';
 
 const KEY = 'seria.state.v1';
 const SETTINGS_KEY = 'seria.settings.v1';
@@ -39,6 +40,7 @@ export const emptyState = () => ({
   plan: null,
   planBefore: null, // the plan a rebuild replaced, kept so the rebuild can be taken back
   weights: {},
+  supplements: emptySupplements(), // what to take, how much and when; see domain/supplements.js
   sessions: [],
   deletedSessions: [],
   activeSessionId: null,
@@ -74,6 +76,7 @@ export function hydrate(raw) {
   s.plan = upgradePlan(s.plan); // plans saved before cycles existed keep their sessions and gain a cycle
   if (!s.weights || typeof s.weights !== 'object') s.weights = {};
   if (!s.planBefore?.plan?.days) s.planBefore = null;
+  s.supplements = hydrateSupplements(raw.supplements);
   // Weights the workouts on record show but the saved list lacks are put back, and the plan gets them.
   try { s.weights = knownWeights(s.weights, s.sessions, s.plan); if (s.plan) s.plan = fillLoads(s.plan, s.weights); } catch { /* the data stays as saved */ }
   // A plan saved before optional extras existed gets them here, picked by the rules; one that has them keeps them.

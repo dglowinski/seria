@@ -8,6 +8,7 @@ import { Sketch } from './sketch.js';
 import { readEquipment } from '../ai/coach.js';
 import { aiReady, aiName, sourceName } from '../ai/ai.js';
 import { useVoiceInput } from './voice.js';
+import { machinesOnRecord } from '../domain/records.js';
 
 function setItem(id, value, forget = false) {
   const eq = store.getState().equipment;
@@ -115,6 +116,8 @@ export function EquipmentScreen() {
   const basics = EQUIPMENT.filter((x) => x.kind === 'basic');
   const mine = EQUIPMENT.filter((x) => x.kind === 'machine' && isListed(eq, x.id));
   const rest = EQUIPMENT.filter((x) => x.kind === 'machine' && !isListed(eq, x.id));
+  const used = new Set(machinesOnRecord(state.sessions, eq).map((m) => m.id)); // equipment with workouts on record
+  const past = (id) => (used.has(id) ? html` · <button class="sub link" data-testid="gear-history" onClick=${() => go('gear', id)}>History</button>` : '');
 
   const addCustom = () => {
     const n = name.trim();
@@ -141,13 +144,13 @@ export function EquipmentScreen() {
       </div>
       ${mine.map((x) => html`<div class="row" data-testid="machine">
         <${Look} eq=${eq} id=${x.id} />
-        <span class="stack tight grow"><b>${x.name}</b><button class="sub" style="text-align:left" onClick=${() => setItem(x.id, undefined, true)}>Remove from list</button></span>
+        <span class="stack tight grow"><b>${x.name}</b><span class="sub"><button class="sub" onClick=${() => setItem(x.id, undefined, true)}>Remove from list</button>${past(x.id)}</span></span>
         <${Toggle} name=${x.name} on=${isAvailable(eq, x.id)} onChange=${(v) => setItem(x.id, v)} />
       </div>
       <${MachineInfo} d=${machineDetail(eq, x.id)} />`)}
       ${eq.custom.map((c) => html`<div class="row" data-testid="machine">
         <${Look} eq=${eq} id=${c.id} />
-        <span class="stack tight grow"><b>${c.name}</b><span class="sub">${PATTERNS[c.pattern]} · <button class="sub" onClick=${() => removeCustom(c.id)}>Remove</button></span></span>
+        <span class="stack tight grow"><b>${c.name}</b><span class="sub">${PATTERNS[c.pattern]} · <button class="sub" onClick=${() => removeCustom(c.id)}>Remove</button>${past(c.id)}</span></span>
         <${Toggle} name=${c.name} on=${isAvailable(eq, c.id)} onChange=${(v) => setItem(c.id, v)} />
       </div>
       <${MachineInfo} d=${machineDetail(eq, c.id)} />`)}
@@ -158,7 +161,7 @@ export function EquipmentScreen() {
       <h3>Always there</h3>
       ${basics.map((x) => html`<div class="row">
         <${Look} eq=${eq} id=${x.id} />
-        <b class="grow">${x.name}</b>
+        <span class="stack tight grow"><b>${x.name}</b>${used.has(x.id) && html`<span class="sub"><button class="sub link" data-testid="gear-history" onClick=${() => go('gear', x.id)}>History</button></span>`}</span>
         <${Toggle} name=${x.name} on=${isAvailable(eq, x.id)} onChange=${(v) => setItem(x.id, v ? undefined : false)} />
       </div>
       <${MachineInfo} d=${machineDetail(eq, x.id)} />`)}

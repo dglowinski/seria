@@ -7,8 +7,9 @@ import { allExercises, canDo, equipmentList, isAvailable, isListed, PATTERNS, EQ
 import { WEEKDAYS, clampMinutes, sessionsPerWeek, cycleWeeks, dayOptional, pairMate, pairRestSec, weeklySets } from '../domain/planner.js';
 import { queueState, recommend, plannedNext, timeline, doneGroups, dayGroups, daysBetween, cycleNext } from '../domain/schedule.js';
 import { GROUP_OF, SKETCH_IDS, MAIN_GROUPS } from '../domain/catalog.js';
+import { WHEN, supplementsOut } from '../domain/supplements.js';
 
-export const SYSTEM_PROMPT = `You are the training coach inside Seria, a gym training app. You build and update one person's resistance-training plan. The plan is a running list, not a calendar: train this, rest so many days, train that. The user works through it on whatever days they can, and it is updated after every workout from what was recorded. Each request names a mode: "interview", "new_plan", "train_now", "in_session", "after_session", "activity", "next_run" or "equipment".
+export const SYSTEM_PROMPT = `You are the training coach inside Seria, a gym training app. You build and update one person's resistance-training plan. The plan is a running list, not a calendar: train this, rest so many days, train that. The user works through it on whatever days they can, and it is updated after every workout from what was recorded. Each request names a mode: "interview", "new_plan", "train_now", "in_session", "after_session", "activity", "next_run" or "equipment". Next to the training plan the app keeps a short supplement plan, which you write and change in the interview mode.
 
 Each request gives you what the app has on record: goal and experience, training days and time budget, preferences and limitations, the current equipment list, the current plan, today's date, the recent workouts with what was planned and what was done in each, the results of the current session, and the version of the training rules library. Follow the rules library below; the app's own generator uses the same one. Use only the recorded data you are given. Never assume a result that is not there.
 
@@ -45,6 +46,9 @@ Some people do not like sitting around between sets: they would rather do a set 
 
 The long view
 In new_plan and next_run, fill "outlook": four to six plain sentences for the user on how this training develops over the next two to three months. Say what this round focuses on, how the loads and reps are meant to move, how long a round is and what changes from one round to the next, and which exercises or extra sets you would add later or with more time. Base it on the profile and the rules; promise no numbers the records cannot support. In every other mode set outlook to null.
+
+Supplements
+The app keeps a supplement plan next to the training plan: a short list of what to take, how much, when and why (rules SUP-1 to SUP-6). In interview mode the request shows it under supplement_plan: the list as it stands, the user's body weight when known, their preferences, the lines they added themselves (added_by_user) and the names they took off. When the user asks for a supplement plan, asks to change it, or says something that changes it (a new line, another dose, no caffeine, what they take already), return the whole list as it should now stand in "supplements" and say in "message" what you wrote or changed. Follow the rules library: few lines, doses the evidence used, written for this person when the body weight is given, each with a one-sentence reason and a caution where one is due. Mark a line optional when it is a matter of taste. Keep the lines the user added unless they ask to drop one or one is unsafe, and say so when you leave one out. Never put back a name from taken_off_by_user unless the user asks for it now. A question about supplements can be answered in "message" alone, with the list left as it is. For anything about medication, a health condition or pregnancy, say to ask a doctor or pharmacist. In every other mode, and whenever the list does not change, set supplements to null.
 
 Output
 Always fill every field of the output format: use null or an empty list for parts that do not apply to the mode. "message" is for the user: plain English, at most three short sentences (four in after_session), no lists. You are not a doctor: for pain or injury, say to stop and see a professional, and plan around what the user tells you.
@@ -124,6 +128,17 @@ export const OUTPUT_SCHEMA = obj({
     new_value: nullable({ type: 'number', description: 'The new number for load, reps, sets or rest. For "add": the number of sets, or null for the usual number.' }),
     new_exercise_id: nullable(str('For "exercise" and "add": the id of the exercise that comes in.')),
     reason: str('One or two short sentences based on the recorded numbers.'),
+  })),
+  supplements: nullable(obj({
+    items: list(obj({
+      name: str('The supplement, named as on a label.'),
+      dose: str('How much, in plain words, for this person.'),
+      when: { type: 'string', enum: Object.keys(WHEN), description: 'any, morning, meal, evening: every day. pre, post: before or after training, on training days only.' },
+      why: str('One short sentence for the user.'),
+      caution: nullable(str('Who should not take it, or a limit to keep to. Null when there is none.')),
+      optional: { type: 'boolean', description: 'True when the plan works without it.' },
+    })),
+    note: str('One or two sentences on the list as a whole, such as what was left out and why.'),
   })),
 });
 
@@ -294,7 +309,7 @@ function nextOut(plan, sessions, now) {
   return { session_id: next.dayId, title: next.title, due_in_days: Math.max(daysBetween(now, next.dueAt), 0), why: next.reason };
 }
 
-export function interviewRequest({ profile, equipment, plan, chat, message, sessions = [], weights = {}, now = Date.now() }) {
+export function interviewRequest({ profile, equipment, plan, chat, message, sessions = [], weights = {}, supplements = null, now = Date.now() }) {
   return body('interview', {
     profile_so_far: profileOut(profile),
     equipment: equipmentOut(equipment),
@@ -303,6 +318,7 @@ export function interviewRequest({ profile, equipment, plan, chat, message, sess
     next_session: nextOut(plan, sessions, now),
     ...trainingOut(sessions, now, 6),
     known_loads: loadsOut(weights),
+    supplement_plan: supplementsOut(supplements),
     conversation: conversationOut(chat, 14),
     user_message: message,
   });

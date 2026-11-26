@@ -3,11 +3,31 @@
 // path sees the same "model".
 // It must be self-contained: it is also injected into the page as text.
 export function canned(payload) {
-  const empty = { message: '', questions: [], profile: null, ready_for_plan: false, rebuild_plan: false, plan: null, changes: [], equipment: null, schedule: null, outlook: null };
+  const empty = { message: '', questions: [], profile: null, ready_for_plan: false, rebuild_plan: false, plan: null, changes: [], equipment: null, schedule: null, outlook: null, supplements: null };
   const mode = payload.mode;
   if (mode === 'interview') {
     const msg = String(payload.user_message || '');
     if (/connection test/i.test(msg)) return { ...empty, message: 'Hello from the model' };
+    // The supplement plan: written for the body weight given, without caffeine when the user said no to it,
+    // with the user's own lines kept, one line with a made-up time of day and one with no name.
+    if (/supplement/i.test(msg)) {
+      const sp = payload.supplement_plan || {};
+      const own = (sp.current_plan || []).filter((x) => x.added_by_user).map((x) => ({ name: x.name, dose: x.dose, when: x.when, why: 'Test double: yours, kept.', caution: null, optional: false }));
+      return {
+        ...empty,
+        message: `Test double: creatine every day${sp.no_caffeine ? '' : ', caffeine before training'}. That is all the evidence asks for.`,
+        supplements: {
+          items: [
+            { name: 'Creatine monohydrate', dose: '5 g', when: 'any', why: 'Test double: the one with the evidence behind it.', caution: null, optional: false },
+            ...(sp.no_caffeine ? [] : [{ name: 'Caffeine', dose: `${Math.round((sp.body_weight_kg || 70) * 3)} mg`, when: 'pre', why: 'Test double: before training.', caution: 'Not late in the day.', optional: true }]),
+            { name: 'Zinc', dose: '10 mg', when: 'whenever', why: 'Test double: a time of day the app does not know.', caution: null, optional: true },
+            { name: '', dose: '1', when: 'any', why: 'Test double: no name.', caution: null, optional: false },
+            ...own,
+          ],
+          note: 'Test double: a short list on purpose.',
+        },
+      };
+    }
     // Asked for a new plan while one exists: say so with the flag, and name what the records show.
     if (payload.current_plan && /regenerate|rebuild/i.test(msg)) {
       const last = (payload.recent_workouts || [])[0];

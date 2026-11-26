@@ -8,8 +8,8 @@
 // Bump RULES_VERSION when a number or a rule changes. Plans and sessions store
 // the version they were made with.
 
-export const RULES_VERSION = '1.7.0';
-export const RULES_UPDATED = '2026-11-18';
+export const RULES_VERSION = '1.8.0';
+export const RULES_UPDATED = '2026-11-26';
 
 export const SOURCES = {
   acsm2009: {
@@ -91,6 +91,51 @@ export const SOURCES = {
     short: 'Robbins 2010',
     cite: 'Robbins DW, Young WB, Behm DG, Payne WR. Agonist-antagonist paired set resistance training: a brief review. J Strength Cond Res. 2010;24(10):2873-2882.',
     url: 'https://doi.org/10.1519/JSC.0b013e3181f00bfc',
+  },
+  kreider2017: {
+    short: 'ISSN 2017 (creatine)',
+    cite: 'Kreider RB, Kalman DS, Antonio J, et al. International Society of Sports Nutrition position stand: safety and efficacy of creatine supplementation in exercise, sport, and medicine. J Int Soc Sports Nutr. 2017;14:18.',
+    url: 'https://doi.org/10.1186/s12970-017-0173-z',
+  },
+  jager2017: {
+    short: 'ISSN 2017 (protein)',
+    cite: 'Jäger R, Kerksick CM, Campbell BI, et al. International Society of Sports Nutrition position stand: protein and exercise. J Int Soc Sports Nutr. 2017;14:20.',
+    url: 'https://doi.org/10.1186/s12970-017-0177-8',
+  },
+  morton2018: {
+    short: 'Morton 2018',
+    cite: 'Morton RW, Murphy KT, McKellar SR, et al. A systematic review, meta-analysis and meta-regression of the effect of protein supplementation on resistance training-induced gains in muscle mass and strength in healthy adults. Br J Sports Med. 2018;52(6):376-384.',
+    url: 'https://doi.org/10.1136/bjsports-2017-097608',
+  },
+  guest2021: {
+    short: 'ISSN 2021 (caffeine)',
+    cite: 'Guest NS, VanDusseldorp TA, Nelson MT, et al. International Society of Sports Nutrition position stand: caffeine and exercise performance. J Int Soc Sports Nutr. 2021;18(1):1.',
+    url: 'https://doi.org/10.1186/s12970-020-00383-4',
+  },
+  efsa2015caffeine: {
+    short: 'EFSA 2015 (caffeine)',
+    cite: 'EFSA Panel on Dietetic Products, Nutrition and Allergies. Scientific Opinion on the safety of caffeine. EFSA Journal. 2015;13(5):4102.',
+    url: 'https://doi.org/10.2903/j.efsa.2015.4102',
+  },
+  maughan2018: {
+    short: 'IOC 2018',
+    cite: 'Maughan RJ, Burke LM, Dvorak J, et al. IOC consensus statement: dietary supplements and the high-performance athlete. Br J Sports Med. 2018;52(7):439-455.',
+    url: 'https://doi.org/10.1136/bjsports-2018-099027',
+  },
+  holick2011: {
+    short: 'Endocrine Society 2011',
+    cite: 'Holick MF, Binkley NC, Bischoff-Ferrari HA, et al. Evaluation, treatment, and prevention of vitamin D deficiency: an Endocrine Society clinical practice guideline. J Clin Endocrinol Metab. 2011;96(7):1911-1930.',
+    url: 'https://doi.org/10.1210/jc.2011-0385',
+  },
+  efsa2012vitd: {
+    short: 'EFSA 2012 (vitamin D)',
+    cite: 'EFSA Panel on Dietetic Products, Nutrition and Allergies. Scientific Opinion on the Tolerable Upper Intake Level of vitamin D. EFSA Journal. 2012;10(7):2813.',
+    url: 'https://doi.org/10.2903/j.efsa.2012.2813',
+  },
+  efsa2010fats: {
+    short: 'EFSA 2010 (fats)',
+    cite: 'EFSA Panel on Dietetic Products, Nutrition and Allergies. Scientific Opinion on Dietary Reference Values for fats, including saturated fatty acids, polyunsaturated fatty acids, monounsaturated fatty acids, trans fatty acids, and cholesterol. EFSA Journal. 2010;8(3):1461.',
+    url: 'https://doi.org/10.2903/j.efsa.2010.1461',
   },
   practice: {
     short: 'App convention',
@@ -304,6 +349,19 @@ export const LOAD_TYPES = {
   bodyweight: { label: 'bodyweight', unit: 'kg', pick: 'Extra weight added (0 for none)' },
 };
 
+// Supplements (rules SUP-1 to SUP-6). The numbers a supplement plan is written from.
+export const SUPPLEMENTS = {
+  creatineG: [3, 5], // grams a day
+  proteinPerKg: 1.6, // grams of protein per kg of body weight a day, food and powder together
+  proteinServingG: [20, 40], // grams of protein in one serving
+  caffeinePerKg: 3, // mg per kg of body weight, before training
+  caffeineDayMaxMg: 400, // from everything in a day
+  caffeineCutoffHours: 6, // not this close to bedtime
+  vitaminDIU: [1000, 2000], // a day, in months with little sun
+  vitaminDMaxIU: 4000, // not above this without a doctor
+  omega3Mg: [250, 500], // EPA and DHA together, a day
+};
+
 // ---------------------------------------------------------------- the rules
 // Each rule says what the app does and where the idea comes from. "uses" names
 // the parameters above that carry the rule into the code.
@@ -484,6 +542,36 @@ export const RULES = [
     text: 'When a machine is busy or missing, swap to an exercise with the same movement pattern on available equipment, and keep the sets, reps and rest. The swap applies to that session only unless the user changes the plan.',
     sources: ['practice'], uses: ['exercise patterns'],
   },
+  {
+    id: 'SUP-1', area: 'Supplements',
+    text: 'Supplements come after training, food and sleep, and most do nothing. The plan holds only what the evidence supports for lifting, in the doses the evidence used, and says why each one is there. It is general guidance for healthy adults, not medical advice: with a health condition, medication or pregnancy, ask a doctor or pharmacist first.',
+    sources: ['maughan2018', 'practice'], uses: ['SUPPLEMENTS'],
+  },
+  {
+    id: 'SUP-2', area: 'Supplements',
+    text: 'Creatine monohydrate, 3 to 5 g every day, at any time of day. It is the best-studied supplement for strength and muscle. It works by building up over three to four weeks, so it is taken on rest days too and needs no loading phase. Not for people with kidney disease unless a doctor agrees.',
+    sources: ['kreider2017', 'maughan2018'], uses: ['SUPPLEMENTS.creatineG'],
+  },
+  {
+    id: 'SUP-3', area: 'Supplements',
+    text: 'Protein: about 1.6 g per kg of body weight a day, from food first. Protein powder only fills the gap on days food falls short, 20 to 40 g of protein a serving. More than that total adds little.',
+    sources: ['morton2018', 'jager2017'], uses: ['SUPPLEMENTS.proteinPerKg', 'SUPPLEMENTS.proteinServingG'],
+  },
+  {
+    id: 'SUP-4', area: 'Supplements',
+    text: 'Caffeine is optional: about 3 mg per kg of body weight, 30 to 60 minutes before training, from coffee or a tablet. Not within 6 hours of bedtime, no more than 400 mg a day from everything, and not at all for someone who says no to it, is pregnant, or has heart or blood-pressure trouble.',
+    sources: ['guest2021', 'efsa2015caffeine'], uses: ['SUPPLEMENTS.caffeinePerKg', 'SUPPLEMENTS.caffeineDayMaxMg'],
+  },
+  {
+    id: 'SUP-5', area: 'Supplements',
+    text: 'Vitamin D and omega-3 are for health, not for lifting, and only for those who are short of them: vitamin D, 1000 to 2000 IU a day in months with little sun (a blood test settles it; not above 4000 IU a day without a doctor), and omega-3, 250 to 500 mg of EPA and DHA a day for someone who rarely eats oily fish.',
+    sources: ['holick2011', 'efsa2012vitd', 'efsa2010fats'], uses: ['SUPPLEMENTS.vitaminDIU', 'SUPPLEMENTS.omega3Mg'],
+  },
+  {
+    id: 'SUP-6', area: 'Supplements',
+    text: 'Left out on purpose: BCAAs and glutamine (nothing they do is left once protein is enough), testosterone boosters, fat burners and pre-workout blends with undisclosed doses. What the user takes already and adds by hand stays on the list; what the user takes off is not put back.',
+    sources: ['maughan2018', 'jager2017', 'practice'], uses: ['supplement plan'],
+  },
 ];
 
 export function setSeconds(reps) {
@@ -529,6 +617,7 @@ export function rulesAsText() {
   lines.push(`Planned ahead: ${RUN.minWeeks}-${RUN.maxWeeks} weeks of sessions. Recovery: ${SCHEDULE.recoverHours} h per muscle group. Coming back after ${SCHEDULE.breakDays}+ days: ${SCHEDULE.easePct}% lighter.`);
   lines.push(`Time model: warm-up ${(TIME.warmupGeneralSec + TIME.warmupRampSec) / 60} min, each set ${TIME.setBaseSec}s + ${TIME.secPerRep}s per rep, ${TIME.transitionSec}s between exercises.`);
   lines.push(`Default load steps (kg): ${Object.entries(PROGRESSION.defaultStep).map(([k, v]) => `${k} ${v}`).join(', ')}.`);
+  lines.push(`Supplements: creatine ${SUPPLEMENTS.creatineG.join('-')} g a day; protein ${SUPPLEMENTS.proteinPerKg} g per kg a day in all, ${SUPPLEMENTS.proteinServingG.join('-')} g a serving; caffeine ${SUPPLEMENTS.caffeinePerKg} mg per kg before training, at most ${SUPPLEMENTS.caffeineDayMaxMg} mg a day; vitamin D ${SUPPLEMENTS.vitaminDIU.join('-')} IU a day; omega-3 ${SUPPLEMENTS.omega3Mg.join('-')} mg EPA and DHA a day.`);
   lines.push(`Optional extras: up to ${OPTIONAL.perSession} per session, ${OPTIONAL.sets} sets each, outside the time budget.`);
   lines.push(`Supersets (pairs), when the user has them on: rest after each set ${Math.round(PAIRS.restShare * 100)}% of the longer planned rest, at least ${PAIRS.minRestSec}s. Never paired: ${PAIRS.never.join(', ')}, and the main lifts of a strength plan. Sessions in a week built for pairs: ${Object.entries(PAIRS.splits).map(([d, s]) => `${d}: ${s.map((k) => DAY_TITLES[k]).join(', ')}`).join(' | ')}; other numbers of sessions as above.`);
   return lines.join('\n');

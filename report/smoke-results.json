@@ -1,8 +1,8 @@
 {
-  "ranAt": "2026-11-18T15:21:12.805Z",
+  "ranAt": "2026-11-26T16:53:41.928Z",
   "browser": "Google Chrome (headless), Pixel 7 profile",
-  "total": 361,
-  "passed": 361,
+  "total": 404,
+  "passed": 404,
   "failed": 0,
   "results": [
     {
@@ -2168,6 +2168,264 @@
     {
       "part": "J level",
       "name": "no script errors in the second part of J",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "the Plan tab has a quiet row for supplements",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "before there is one, the screen says what to expect and that it is not medical advice",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "the button names who writes it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "one tap writes the plan, on the same screen: a few lines, grouped by when they are taken",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "doses are worked out for the body weight, and each line says why and what to watch",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "the request and its answer are in the chat, and nothing else changed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "a line added by hand joins the plan, marked as yours",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "taking a line off asks once",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "it is gone, and remembered as not wanted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "any line can be changed by hand",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "written again, the plan keeps what was added and changed by hand, and does not bring back what was taken off",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "the plan is saved",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "the chat links to the plan it wrote",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "the Plan tab names what is on it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "the workout shows a small clock for the whole session, counting up from the start",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "past the hour it shows hours too",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "nothing on record yet, so no \"last time\" line",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "a session of the plan shows what was done the last time, in one line",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "the workout shows it too",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "the history opens over the workout: how often, the best set, a chart and every workout",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "touching the chart reads out that workout",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "and the workout is where it was",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "in the list of exercises a finished one is open to tap",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "it opens with its sets, each one a tap away from being corrected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "a set of a finished exercise is corrected mid-workout, and the workout does not move",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "an exercise with sets still to do offers its finished ones for correcting",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "its sets still to come cannot be touched there",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "History can be read by workout, by exercise or by machine",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "every exercise on record is listed with how often and what was done last",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "an exercise has a screen of its own: the corrected set is in it, and the change against the time before",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "a line of the history opens that workout",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "and a workout leads back to the history of each of its exercises",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "equipment with workouts on record is listed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "a piece of equipment shows what was done on it: its exercises, and the latest sets",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "the Equipment tab links to the history of what has been used",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "and the link opens it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K history, corrections, supplements",
+      "name": "no script errors with the built-in coach",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K supplements by a model",
+      "name": "with a model connected, the button names it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K supplements by a model",
+      "name": "the model writes the plan: its lines are checked one by one, and it is marked as the model's",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K supplements by a model",
+      "name": "it was sent the body weight and the preferences",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K supplements by a model",
+      "name": "asked again, it gets the user's own line and the new preference, and the plan follows",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K supplements by a model",
+      "name": "the chat changes it too, and shows where it is",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "K supplements by a model",
+      "name": "no script errors with a model",
       "ok": true,
       "detail": ""
     }

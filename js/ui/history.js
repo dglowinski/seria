@@ -11,8 +11,11 @@ import { EFFORTS, activityGroups } from '../domain/rules.js';
 import { reviewSession, recomputeSession, deleteWorkout } from '../ai/coach.js';
 import { EditSetSheet } from './workout.js';
 import { UpdateBlock } from './plan.js';
+import { LiftList, GearList } from './lifts.js';
 
-export function HistoryScreen() {
+const VIEWS = [['', 'Workouts'], ['exercises', 'Exercises'], ['machines', 'Machines']];
+
+export function HistoryScreen({ view = '' }) {
   const state = useStore();
   const list = store.doneSessions(state);
   if (!list.length) {
@@ -24,7 +27,12 @@ export function HistoryScreen() {
   const gym = list.filter((s) => s.kind !== 'activity').length;
   return html`<main class="main with-tabs">
     <div class="stack tight"><p class="eyebrow">History</p><h2>${plural(gym, 'workout')}${list.length > gym ? html`<span class="muted small"> · ${plural(list.length - gym, 'other activity').replace('activitys', 'activities')}</span>` : ''}</h2></div>
-    <div class="stack">
+    ${gym > 0 && html`<div class="chips" role="radiogroup" aria-label="Show history by" data-testid="history-views">
+      ${VIEWS.map(([id, label]) => html`<button class=${`chip ${view === id ? 'on' : ''}`} role="radio" aria-checked=${view === id} data-testid=${`history-${id || 'workouts'}`} onClick=${() => go('history', id, { replace: true })}>${label}</button>`)}
+    </div>`}
+    ${view === 'exercises' && html`<${LiftList} />`}
+    ${view === 'machines' && html`<${GearList} />`}
+    ${view !== 'exercises' && view !== 'machines' && html`<div class="stack">
       ${list.map((s) => {
         if (s.kind === 'activity') {
           return html`<button class="row" data-testid="history-activity" onClick=${() => go('session', s.id)}>
@@ -38,7 +46,7 @@ export function HistoryScreen() {
           <span class=${`tag ${sum.onPlan ? 'good' : 'warn'}`}>${sum.onPlan ? 'On plan' : plural(sum.highlights.length, 'difference')}</span>
         </button>`;
       })}
-    </div>
+    </div>`}
   </main>`;
 }
 
@@ -115,7 +123,7 @@ export function SessionScreen({ sessionId }) {
         const l = exerciseSummary(x);
         return html`<section class="stack" data-testid="session-exercise">
           <div class="spread"><h4>${x.name}</h4><span class=${`tag ${l.verdict === 'as planned' || l.verdict === 'above plan' ? 'good' : 'warn'}`}>${l.verdict}</span></div>
-          <p class="small muted">Plan ${l.plan} · did ${l.doneText}${l.notes.length ? `. ${l.notes.join('. ')}.` : ''}</p>
+          <p class="small muted">Plan ${l.plan} · did ${l.doneText}${l.notes.length ? `. ${l.notes.join('. ')}.` : ''}${didSome(x) ? html`<button class="past-more" data-testid="session-history" aria-label=${`History of ${x.name}`} onClick=${() => go('lift', x.exerciseId)}>History</button>` : ''}</p>
           ${turnsWith(x) && html`<p class="small muted" data-testid="session-pair">Done in turns with ${turnsWith(x).name}.</p>`}
           <div class="sets">
             ${x.sets.map((st, si) => html`

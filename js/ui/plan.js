@@ -18,6 +18,8 @@ import { primeAudio } from '../platform.js';
 import { APP_VERSION } from './prefs.js';
 import { ProgressSteps } from './past.js';
 import { WeightSheet, WeightsFirst } from './weights.js';
+import { LastTime } from './lifts.js';
+import { shortList } from '../domain/supplements.js';
 
 /**
  * Start a session and open the workout screen. When the session has exercises
@@ -246,6 +248,8 @@ export function PlanScreen() {
           <span class="stack tight"><b>Rebuild plan</b><span class="sub">${active ? 'Not while a workout is in progress.' : `A new plan from your settings, your workouts and what you told the coach${aiReady() ? `, built by ${aiName()}` : ''}. It starts where your cycle stands, and the plan you have now is kept so you can put it back.`}</span></span><span class="accent">Rebuild</span></button>
         <button class="row" data-testid="weights-link" onClick=${() => go('weights')}>
           <span class="stack tight"><b>Weights</b><span class="sub">${blank ? `${plural(blank, 'exercise')} in the plan ${blank === 1 ? 'has' : 'have'} no weight yet. Enter ${blank === 1 ? 'it' : 'them'} now, or when ${blank === 1 ? 'it comes' : 'they come'} up.` : 'What you lift on every exercise, and the step sizes'}</span></span><span class="accent">Open</span></button>
+        <button class="row" data-testid="supps-link" onClick=${() => go('supps')}>
+          <span class="stack tight"><b>Supplements</b><span class="sub" data-testid="supps-short">${state.supplements?.items?.length ? `${shortList(state.supplements.items)}. How much, when and why.` : 'What is worth taking for your training, how much and when. Most of it is not.'}</span></span><span class="accent">Open</span></button>
         ${state.proposals.length > 0 && html`<button class="row" onClick=${() => go('review')}>
           <span class="stack tight"><b>What changed</b><span class="sub">Every update to the plan, with the reason. Undo or correct any of them.</span></span><span class="accent">Open</span></button>`}
       </div>
@@ -323,6 +327,7 @@ export function DayScreen({ dayId }) {
             <p><b>${ex.sets} × ${ex.reps} reps</b> <span class="muted small">(range ${ex.repLo}-${ex.repHi}) · ${mate ? `rest alone ${restText(ex.restSec)}` : `rest ${restText(ex.restSec)}`}</span></p>
             <div class="spread"><p class="small grow">${ex.load ? html`<b>${fmtLoad(ex.loadType, ex.load.value)}</b> <span class="muted">· step ${num(ex.load.step)}</span>` : html`<span class="muted">Weight: ${loadMethod(ex)}</span>`}</p>
               <button class="chip" data-testid="edit-weight" aria-label=${`Set the weight for ${ex.name}`} onClick=${() => setWeightFor(ex.exerciseId)}>${ex.load ? 'Change' : 'Set weight'}</button></div>
+            <${LastTime} sessions=${state.sessions} exerciseId=${ex.exerciseId} onOpen=${() => go('lift', ex.exerciseId)} />
             <${ProgressSteps} sessions=${state.sessions} exerciseId=${ex.exerciseId} loadType=${ex.loadType} now=${{ reps: ex.reps, load: ex.load?.value ?? null }} />
           </li>`;
         })}

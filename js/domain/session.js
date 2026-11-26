@@ -438,7 +438,8 @@ export function editSet(session, exIdx, setIdx, actual, now = Date.now()) {
   ev(s, now, 'edit', exIdx, setIdx, before, [st.actual.reps, st.actual.load, st.actual.rir]);
   if (st.status !== 'done') {
     st.status = 'done';
-    if (s.status === 'active' && !advanceIfCursorDone(s)) return endSession(s, now);
+    // On the last step, with optional extras on offer, the workout stays open: only the user ends it there.
+    if (s.status === 'active' && s.phase !== 'optional' && !advanceIfCursorDone(s)) return endSession(s, now);
   }
   return touch(s, now);
 }

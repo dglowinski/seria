@@ -18,7 +18,7 @@ const live = existsSync(livePath) ? JSON.parse(readFileSync(livePath, 'utf8')) :
 // Unit tests: run them here and count, rather than typing a number.
 let unit = { pass: 0, fail: 0 };
 try {
-  const out = execFileSync('node', ['--test', ...['domain', 'coach', 'moves3d'].map((n) => `${root}tests/${n}.test.js`)], { encoding: 'utf8' });
+  const out = execFileSync('node', ['--test', ...['domain', 'coach', 'moves3d', 'records'].map((n) => `${root}tests/${n}.test.js`)], { encoding: 'utf8' });
   unit = { pass: Number(out.match(/pass (\d+)/)[1]), fail: Number(out.match(/fail (\d+)/)[1]) };
 } catch (e) {
   const out = String(e.stdout || '');
@@ -58,6 +58,12 @@ const shots = [
   ['60-figure-large', 'The move, large', 'A tap opens the picture large under the name of the exercise, playing on a loop.'],
   ['61-figure-turned', 'Turned around', 'A sideways drag turns the figure, to see the move from the front, the side or behind.'],
   ['62-flat-fallback', 'When 3D cannot be had', 'The flat drawing takes its place, and plays where it is.'],
+  ['64-history-in-workout', 'History, mid-workout', 'One small line says what you did the last time. A tap opens the whole history over the workout, which stays where it was.'],
+  ['65-finished-exercise', 'A finished exercise, opened', 'From the list of exercises: its sets, each a tap away from being corrected.'],
+  ['66-history-exercises', 'History by exercise', 'Every exercise on record, with how often it was done and what was done last.'],
+  ['67-exercise-history', 'One exercise', 'The best set, the strongest set of each workout as a chart, and every workout with its sets.'],
+  ['68-machine-history', 'One machine', 'The exercises done on it, and the latest sets.'],
+  ['63-supplements', 'The supplement plan', 'What to take, how much, when and why. Written by the coach; changed by hand or in the chat.'],
   ['56-busy-own-machine', 'A machine the app did not know', 'Named from "Machine busy?", it is used at once and saved with the equipment.'],
   ['57-add-by-hand', 'Add a set or an exercise', 'Extra work on top of the plan: on record, never held against it.'],
   ['58-caught-up', 'Caught up with the records', 'A plan that missed what a workout earned takes that step when the app starts, and says so.'],
@@ -133,6 +139,15 @@ const v11 = [
   ['Changes are made, not proposed.', 'After a workout, from the chat and when equipment changes, the plan is updated without asking. "What changed" lists every change with its reason, an Undo and an Edit.'],
   ['A signal with the screen off.', 'A web page cannot vibrate behind a dark screen, so the app sends a notification when the rest ends (stand-alone app). The beep is scheduled ahead on the audio clock. Settings has a test button. Not tried on a real phone.'],
   ['The long view.', 'A plain-words outlook on the Plan tab: what this round holds, how it gets harder, what changes round to round, what happens when it stalls, and what would be added with more time. A connected model adds its own.'],
+];
+
+// Version 1.12: history by exercise and machine, a finished exercise that opens, a supplement plan, the workout clock.
+const v112 = [
+  ['The history of an exercise, and of a machine.', 'History can now be read three ways: by workout, by exercise and by machine. An exercise has a screen of its own: how often it was done and since when, the best set, a small chart of the strongest set of each workout, and every workout with its sets, what the plan asked for that day, and how it moved against the time before. A machine shows the exercises done on it and the latest sets. Where an exercise is shown, in a session of the plan and in a workout, one small line says what you did the last time and opens the history. In a workout it opens over the workout, which stays where it was. The Equipment tab links to the history of anything that has been used. With nothing on record, none of this shows.'],
+  ['A finished exercise opens, so it can be corrected at any time.', 'The list behind "Exercise 2 of 5" used to grey out what was done. Now a finished exercise opens with its sets, and a tap on a set corrects its reps, its weight or the reps left in the tank. A set that was skipped can be put on record the same way. An exercise that still has sets to do gets a small link to correct the ones already done, without going to it. The workout does not move while you do this, and correcting a set on the last step no longer ends the workout.'],
+  ['A supplement plan.', 'The Plan tab has a row for it. The coach writes a short list: what to take, how much, when and why, with a caution where one is due. With no model connected the training rules write it: creatine every day, protein powder only to fill a gap, caffeine before training as an option, and vitamin D or omega-3 only when you say you get little sun or rarely eat oily fish. Doses are worked out for your body weight when you give it. A connected model writes it instead, from the same rules and from what you say in the chat, where "I already take magnesium" or "no caffeine" is enough. You can add a line of your own, change any line, or take one off; what you took off is not put back.'],
+  ['Where the supplement rules come from.', 'They are in the rules library as SUP-1 to SUP-6, with sources: the position stands of the International Society of Sports Nutrition on creatine, protein and caffeine, the IOC consensus statement on supplements, a 2018 meta-analysis on protein, the Endocrine Society guideline on vitamin D, and EFSA opinions for the upper limits. The list is short on purpose: BCAAs, glutamine, testosterone boosters and fat burners are left out, and the plan says why.'],
+  ['A clock for the whole workout.', 'Next to "Workout" at the top, a small clock counts up from the start of the session. Past the first hour it shows the hours too. It runs from the saved start time, so a reload or a dark screen does not throw it off.'],
 ];
 
 // Version 1.11: the exercises in 3D.
@@ -240,6 +255,7 @@ const bugs = [
 ];
 
 const limits = [
+  ['The supplement plan is general guidance, not medical advice.', 'It is written for healthy adults from published position stands, and each line carries a caution where one is due. It knows nothing of your health, your medication or your diet beyond what you tell it. I chose the sources and checked that their addresses resolve, but no dietitian or doctor has looked at the list. A model\'s version was only tried with a stand-in, so what a real model writes has not been seen.'],
   ['The 3D figure has not been on a real phone.', 'It was run in desktop Chrome with a phone-sized window, where it draws and plays. How fast it is on your Android phone, and whether the phone allows 3D at all, is not known. If it is slow or missing, "Exercises in 3D" in Settings brings the flat drawings back.'],
   ['The moves are mine, not a trainer\'s.', 'They are worked out from numbers I set for each move and were checked by eye on the sheets in this report and by the unit tests. No person was filmed and no trainer has looked at them. They show the general way a lift goes. Some are plain or a little stiff: the chest-supported row has the knees on the floor, wrists do not bend except in a push-up, and the shoulder blades do not move.'],
   ['One figure, and the skin can crease.', 'There is one figure, a man. At the ends of a move, where a joint is bent far or a forearm is turned over, the skin and clothes of the model can pinch or twist, because it has no extra bones for that.'],
@@ -372,6 +388,12 @@ ol.steps { padding-left: 20px; display: flex; flex-direction: column; gap: 8px; 
       <div class="rowx head"><span>The design says</span><span>Status</span><span>The app does</span></div>
       ${spec.map(([a, s, b]) => `<div class="rowx"><span>${esc(a)}</span><span><span class="pill ${s === 'changed' ? 'mostly' : s}">${s === 'done' ? 'Done' : s === 'changed' ? 'Changed' : 'Mostly'}</span></span><span class="muted">${esc(b)}</span></div>`).join('\n      ')}
     </div>
+  </section>
+
+  <section>
+    <p class="eyebrow">New in version 1.12</p>
+    <h2>History by exercise and machine, corrections at any time, a supplement plan, a clock</h2>
+    <div>${v112.map(([a, b]) => `<div class="pair"><b>${esc(a)}</b><span class="muted">${esc(b)}</span></div>`).join('')}</div>
   </section>
 
   <section>

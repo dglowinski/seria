@@ -149,6 +149,12 @@ try {
   await page.reload();
   await page.getByTestId('rest-timer').waitFor({ timeout: 15000 });
   check('a set can be logged offline with one tap and survives a reload mid-rest', /^\d\d:\d\d$/.test((await page.getByTestId('rest-timer').textContent()).trim()) && (await page.getByTestId('last-set').count()) === 1);
+  check('the workout shows a small clock for the whole session', /^\d\d:\d\d$/.test((await page.getByTestId('total-time').textContent().catch(() => '')).trim()), await page.getByTestId('total-time').textContent().catch(() => 'no clock'));
+  // The list of exercises: a finished one opens from it, so its sets can be corrected at any time.
+  await page.getByTestId('progress').click();
+  const rowsSeen = await page.getByTestId('overview-row').count();
+  check('the list of exercises in a workout opens, with a row for each', rowsSeen >= 3 && /A finished one opens/.test(await page.getByRole('dialog').textContent()), String(rowsSeen));
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
   check('the new screens are in the release: weights, activities, the long view, optional extras, pairs, the model thinking', await page.evaluate(async () => {
     const [w, p] = await Promise.all([fetch('js/ui/weights.js').then((r) => r.text()), fetch('js/ui/plan.js').then((r) => r.text())]);
     const k = await fetch('js/ui/workout.js').then((r) => r.text());
@@ -172,9 +178,9 @@ try {
   await page.getByTestId('restore-plan').click();
   const back = await read();
   check('"Put the old plan back" undoes the rebuild', back.id === was.id && back.before === null && (await page.getByTestId('restore-plan').count()) === 0, JSON.stringify(back));
-  check('the release is version 1.11.0, and the coach is sent the workouts on record and where the cycle stands', await page.evaluate(async () => {
+  check('the release is version 1.12.0, and the coach is sent the workouts on record and where the cycle stands', await page.evaluate(async () => {
     const [v, p, s] = await Promise.all(['js/ui/prefs.js', 'js/ai/prompts.js', 'js/domain/schedule.js'].map((f) => fetch(f).then((r) => r.text())));
-    return v.includes("APP_VERSION = '1.11.0'") && p.includes('plan_being_replaced') && p.includes('recent_workouts: done.slice') && p.includes('rebuild_plan')
+    return v.includes("APP_VERSION = '1.12.0'") && p.includes('plan_being_replaced') && p.includes('recent_workouts: done.slice') && p.includes('rebuild_plan')
       && p.includes('where_the_cycle_stands') && p.includes('never swap one for variety alone') && s.includes('export function cycleNext')
       && p.includes('you are the coach: you decide what the training is') && p.includes('superset_with_next');
   }));
@@ -191,13 +197,19 @@ try {
     return m3.includes('export function scene3') && st.includes('export function openStage') && mo.includes('function Drawing(') && mo.includes('function Figure(') && sw.includes("'assets/figure.bin'") && pr.includes('pref-3d')
       && fig.byteLength > 100000 && String.fromCharCode(...new Uint8Array(fig, 0, 4)) === 'SFIG' && kit.ok;
   }));
+  check('the release has what 1.12 added: history by exercise and machine, the supplement plan with its rules, a finished exercise that opens, the workout clock', await page.evaluate(async () => {
+    const [rec, sup, li, su, wo, sw, ru, pr] = await Promise.all(['js/domain/records.js', 'js/domain/supplements.js', 'js/ui/lifts.js', 'js/ui/supps.js', 'js/ui/workout.js', 'sw.js', 'js/domain/rules.js', 'js/ai/prompts.js'].map((f) => fetch(f).then((r) => r.text())));
+    return rec.includes('export function exerciseHistory') && rec.includes('export function machineHistory') && sup.includes('export function buildSupplements') && li.includes('export function LiftScreen')
+      && su.includes('export function SuppsScreen') && wo.includes('data-testid="total-time"') && wo.includes('look-set') && sw.includes("'js/ui/supps.js'") && ru.includes("id: 'SUP-2'") && ru.includes('kreider2017')
+      && pr.includes('supplement_plan: supplementsOut(supplements)');
+  }));
   // Back online: the offline worker's own file is not kept in the offline copy, so it is read from the network.
   check('a new release loads by itself, and is fetched past the browser cache', await page.evaluate(async () => {
     const [a, w] = await Promise.all(['js/app.js', 'sw.js'].map((f) => fetch(f).then((r) => r.text())));
     return a.includes("addEventListener('controllerchange'") && w.includes("cache: 'reload'") && w.includes("cache: 'no-cache'");
   }));
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
-  check('the plan screen shows the version that is running', (await page.getByTestId('app-version').textContent().catch(() => '')).trim() === 'Seria 1.11.0');
+  check('the plan screen shows the version that is running', (await page.getByTestId('app-version').textContent().catch(() => '')).trim() === 'Seria 1.12.0');
   // Progress in the exercise box: nothing while the target has not moved, then a step once the weight goes up.
   await page.getByTestId('plan-session').filter({ hasText: 'Upper body A' }).first().click();
   await page.getByTestId('start-day').waitFor({ timeout: 8000 });
@@ -223,6 +235,18 @@ try {
   check('supersets can be switched in Settings too, and the plan built since is made for them', (await page.locator('#pref-pairs').getAttribute('aria-checked').catch(() => null)) === 'true'
     && /Supersets/.test(await page.locator('main').textContent()));
   check('Settings has the switch between the 3D figure and the flat drawings, on', (await page.locator('#pref-3d').getAttribute('aria-checked').catch(() => null)) === 'true');
+  // The supplement plan: written by the training rules here, since no model is connected.
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
+  await page.getByTestId('supps-link').click();
+  await page.getByTestId('supp-write').click();
+  await page.getByTestId('supp-item').first().waitFor({ timeout: 5000 }).catch(() => {});
+  check('the Plan tab leads to the supplement plan, which is written in one tap and says it is not medical advice', (await page.getByTestId('supp-item').count()) >= 2
+    && /Creatine monohydrate/.test(await page.getByTestId('supp-item').first().textContent().catch(() => '')) && /not medical advice/.test(await page.getByTestId('supp-notice').textContent().catch(() => '')));
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'History' }).click();
+  const doneAny = await page.evaluate(() => JSON.parse(localStorage.getItem('seria.state.v1')).sessions.some((x) => x.status === 'done' && x.kind !== 'activity'));
+  await page.getByText(doneAny ? 'Exercises' : 'Nothing logged yet').first().waitFor({ timeout: 5000 }).catch(() => {});
+  const views = await page.getByTestId('history-views').count();
+  check('History offers its three views once a workout is on record', views === (doneAny ? 1 : 0), `${views} ${doneAny}`);
   check('no script errors', errors.length === 0, errors.join(' | '));
 } catch (e) {
   check('the check ran to the end', false, String(e.message).split('\n')[0]);

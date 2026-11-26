@@ -13,6 +13,7 @@
 //   F  OpenAI through its API, against a local stand-in for api.openai.com
 //   G  optional extras    H  pairs and the workout band
 //   I  the coach knows the workouts on record, and a rebuild carries on from them
+//   K  history by exercise and machine, correcting a finished exercise, the supplement plan, the workout clock
 //
 // Needs Google Chrome installed. Uses no real API key and no network.
 
@@ -2019,6 +2020,251 @@ await guarded(async () => {
   check('switched on again, the 3D figure is back', await until(async () => (await own.first().getAttribute('data-three')) === '1' && (await bright(own.first().locator('canvas'))) > 0.004));
   lastPage = page;
   check('no script errors in the second part of J', errors.length === 0, errors.join(' | '));
+  await context.close();
+});
+
+
+part = 'K history, corrections, supplements';
+await guarded(async () => {
+  const { context, page, errors } = await newPage();
+  const live = async () => { const st = await state(page); return st.sessions.find((x) => x.id === st.activeSessionId); };
+  await page.goto(`${BASE}#coach`);
+  await say(page, 'Strength, a year in, three days a week, 50 minutes.');
+  await page.getByText(/movements you want to skip/).waitFor();
+  await say(page, 'No, nothing');
+  await page.getByTestId('build-plan').click();
+  await page.getByTestId('open-plan').click();
+  await page.getByRole('heading', { name: 'Your plan' }).waitFor();
+
+  // --- the supplement plan, with no model connected: the rules write it
+  const link = page.getByTestId('supps-link');
+  check('the Plan tab has a quiet row for supplements', await link.isVisible() && /What is worth taking/.test(await link.textContent()));
+  await link.click();
+  await page.getByRole('heading', { name: 'No supplement plan yet' }).waitFor();
+  check('before there is one, the screen says what to expect and that it is not medical advice', /expect few lines/.test(await page.locator('main').textContent()) && /not medical advice/.test(await page.getByTestId('supp-notice').textContent()) && (await page.getByTestId('supp-item').count()) === 0);
+  await page.fill('#supp-weight', '82');
+  await page.getByTestId('supp-pref-littleSun').click();
+  check('the button names who writes it', (await page.getByTestId('supp-write').textContent()).trim() === 'Have the training rules write it');
+  await page.getByTestId('supp-write').click();
+  await page.getByTestId('supp-item').first().waitFor();
+  const itemNames = async () => (await page.getByTestId('supp-item').locator('h4').allTextContents()).map((x) => x.trim());
+  let st = await state(page);
+  check('one tap writes the plan, on the same screen: a few lines, grouped by when they are taken', (await itemNames()).join() === 'Creatine monohydrate,Vitamin D,Protein powder,Caffeine'
+    && (await page.getByTestId('supp-group').locator('h3').allTextContents()).join() === 'Every day,On training days' && (await page.getByTestId('supp-source').textContent()) === 'From the training rules'
+    && await page.getByRole('heading', { name: 'Your supplement plan' }).isVisible(), (await itemNames()).join());
+  const caffeine = page.getByTestId('supp-item').filter({ hasText: 'Caffeine' });
+  check('doses are worked out for the body weight, and each line says why and what to watch', /about 250 mg \(3 mg per kg\)/.test(await caffeine.getByTestId('supp-dose').textContent()) && /400 mg a day/.test(await caffeine.getByTestId('supp-caution').textContent())
+    && /about 130 g for you/.test(await page.getByTestId('supp-item').filter({ hasText: 'Protein powder' }).textContent()) && /left out/.test(await page.getByTestId('supp-note').textContent()));
+  check('the request and its answer are in the chat, and nothing else changed', st.chat.slice(-2)[0].text === 'Write my supplement plan' && st.chat.slice(-1)[0].supps === true && st.supplements.source === 'rules' && st.plan.version === 1);
+  await shot(page, '63-supplements');
+  // A line of one's own, and one taken off
+  await page.getByTestId('supp-add').click();
+  await page.fill('#supp-name', 'Magnesium');
+  await page.fill('#supp-dose', '300 mg');
+  await page.selectOption('#supp-when', 'evening');
+  await page.getByTestId('supp-save').click();
+  const mg = page.getByTestId('supp-item').filter({ hasText: 'Magnesium' });
+  check('a line added by hand joins the plan, marked as yours', await until(async () => (await mg.count()) === 1) && /yours/.test(await mg.textContent()) && /300 mg/.test(await mg.textContent()) && /every evening/.test(await mg.textContent()));
+  await caffeine.getByTestId('supp-edit').click();
+  await page.getByTestId('supp-remove').click();
+  check('taking a line off asks once', /will not put it back unless you ask/.test(await page.locator('.sheet').textContent()));
+  await page.getByTestId('supp-remove-yes').click();
+  check('it is gone, and remembered as not wanted', await until(async () => (await caffeine.count()) === 0) && (await state(page)).supplements.removed.join() === 'Caffeine');
+  await page.getByTestId('supp-edit').first().click();
+  await page.fill('#supp-dose', '5 g');
+  await page.getByTestId('supp-save').click();
+  await until(async () => (await page.locator('.sheet').count()) === 0);
+  check('any line can be changed by hand', /5 g/.test(await page.getByTestId('supp-item').first().getByTestId('supp-dose').textContent()));
+  await page.getByTestId('supp-write').click();
+  await until(async () => (await state(page)).chat.slice(-2)[0].text === 'Go through my supplement plan again');
+  check('written again, the plan keeps what was added and changed by hand, and does not bring back what was taken off', (await itemNames()).join() === 'Creatine monohydrate,Vitamin D,Magnesium,Protein powder'
+    && /5 g/.test(await page.getByTestId('supp-item').first().getByTestId('supp-dose').textContent()) && (await page.getByTestId('supp-write').textContent()).trim() === 'Have the training rules go through it again', (await itemNames()).join());
+  await page.reload();
+  await page.getByTestId('supp-item').first().waitFor();
+  check('the plan is saved', (await itemNames()).length === 4 && (await page.inputValue('#supp-weight')) === '82');
+  await tab(page, 'Coach').click();
+  await page.getByTestId('open-supps').first().waitFor();
+  check('the chat links to the plan it wrote', (await page.getByTestId('open-supps').count()) === 1);
+  await page.getByTestId('open-supps').click();
+  await page.getByRole('heading', { name: 'Your supplement plan' }).waitFor();
+  await tab(page, 'Plan').click();
+  await page.getByTestId('supps-short').waitFor();
+  check('the Plan tab names what is on it', /Creatine monohydrate, Protein powder and 2 more/.test(await page.getByTestId('supps-short').textContent()), await page.getByTestId('supps-short').textContent());
+
+  // --- the clock for the whole workout
+  await startWith(page, 'train-now');
+  await main(page).waitFor();
+  const clockText = async () => (await page.getByTestId('total-time').textContent()).trim();
+  const t0 = await clockText();
+  check('the workout shows a small clock for the whole session, counting up from the start', /^00:0\d$/.test(t0) && await until(async () => secs(await clockText()) >= secs(t0) + 1, 3000), t0);
+  await page.evaluate(() => { const st = JSON.parse(localStorage.getItem('seria.state.v1')); const s = st.sessions.find((x) => x.id === st.activeSessionId); s.startedAt -= 3725e3; localStorage.setItem('seria.state.v1', JSON.stringify(st)); Storage.prototype.setItem = () => {}; });
+  await page.reload();
+  await main(page).waitFor();
+  check('past the hour it shows hours too', /^1:02:\d\d$/.test(await clockText()), await clockText());
+  check('nothing on record yet, so no "last time" line', (await page.getByTestId('last-time').count()) === 0);
+  await page.evaluate(() => { const st = JSON.parse(localStorage.getItem('seria.state.v1')); const s = st.sessions.find((x) => x.id === st.activeSessionId); s.startedAt += 3725e3; localStorage.setItem('seria.state.v1', JSON.stringify(st)); });
+  await page.reload();
+  await main(page).waitFor();
+  await runWorkout(page);
+  await page.getByTestId('to-plan').waitFor();
+  st = await state(page);
+  const first = st.sessions[0].exercises[0];
+  // Three earlier workouts like it, each a step lighter, so there is a history to show.
+  await page.evaluate(() => {
+    const st = JSON.parse(localStorage.getItem('seria.state.v1'));
+    const base = st.sessions[0];
+    for (let k = 1; k <= 3; k++) {
+      const c = JSON.parse(JSON.stringify(base));
+      c.id = `${base.id}-old${k}`;
+      for (const key of ['startedAt', 'endedAt', 'updatedAt']) c[key] -= k * 2 * 864e5;
+      for (const ex of c.exercises) for (const set of ex.sets) if (set.actual?.load) { set.actual.load = Math.max(2.5, set.actual.load - 2.5 * k); set.planned.load = set.actual.load; set.target.load = set.actual.load; }
+      st.sessions.push(c);
+    }
+    localStorage.setItem('seria.state.v1', JSON.stringify(st));
+    Storage.prototype.setItem = () => {};
+  });
+  await page.goto(`${BASE}#plan`);
+  await page.reload();
+  await page.getByTestId('train-now').waitFor();
+
+  // --- the same session again: "last time", the history sheet, and a finished exercise opened from the list
+  await openSession(page, st.sessions[0].title);
+  const lastDay = page.getByTestId('day-exercise').first().getByTestId('last-time');
+  check('a session of the plan shows what was done the last time, in one line', await lastDay.isVisible() && new RegExp(`Last time, .*: ${first.sets.map((x) => x.actual.reps).join(', ')} × 20 kg`).test(await lastDay.textContent()) && /History \(4\)/.test(await lastDay.textContent()), await lastDay.textContent());
+  await page.getByTestId('start-day').click();
+  await until(async () => page.url().includes('#workout') || (await page.getByTestId('today-pick').count()) > 0, 2500);
+  if (await page.getByTestId('today-pick').count()) await startWith(page, 'today-start');
+  await main(page).waitFor();
+  check('the workout shows it too', /Last time/.test(await page.getByTestId('last-time').textContent()));
+  await page.getByTestId('open-history').click();
+  const sheet = page.locator('.sheet');
+  await sheet.getByTestId('lift-history').waitFor();
+  const read = sheet.getByTestId('lift-chart-read');
+  const newest = (await read.textContent()).trim();
+  check('the history opens over the workout: how often, the best set, a chart and every workout', (await sheet.getByTestId('lift-times').textContent()) === '4' && /20 kg × \d+/.test(await sheet.getByTestId('lift-best').textContent())
+    && (await sheet.locator('.chart-dot').count()) === 4 && (await sheet.getByTestId('lift-row').count()) === 4 && /\+2\.5 kg/.test(await sheet.getByTestId('lift-row').first().textContent()) && /20 kg × \d+/.test(newest), await sheet.textContent());
+  const box = await sheet.locator('.chart svg').boundingBox();
+  await page.mouse.click(box.x + 14, box.y + box.height / 2);
+  check('touching the chart reads out that workout', await until(async () => /12\.5 kg × \d+/.test(await read.textContent())) && (await read.textContent()).trim() !== newest, await read.textContent());
+  await shot(page, '64-history-in-workout');
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  check('and the workout is where it was', page.url().includes('#workout') && (await phase(page)) === 'ready' && (await page.getByTestId('exercise-name').textContent()).trim() === first.name);
+
+  await runWorkout(page, { stop: async () => (await live()).cursor.ex !== 0 });
+  let w = await live();
+  const at = JSON.stringify(w.cursor);
+  await page.getByTestId('progress').click();
+  const rows = page.getByTestId('overview-row');
+  check('in the list of exercises a finished one is open to tap', (await rows.nth(0).getAttribute('data-status')) === 'Done' && await rows.nth(0).isEnabled() && /tap to see or correct/.test(await rows.nth(0).textContent())
+    && (await rows.nth(1).getAttribute('data-status')) === 'Now' && await rows.nth(1).isDisabled(), await page.getByTestId('overview').textContent());
+  await rows.nth(0).click();
+  const sets = page.getByTestId('look-set');
+  await sets.first().waitFor();
+  check('it opens with its sets, each one a tap away from being corrected', (await sets.count()) === first.sets.length && (await page.locator('.sheet h3').textContent()) === first.name && /Edit/.test(await sets.nth(1).textContent()));
+  await shot(page, '65-finished-exercise');
+  await sets.nth(1).click();
+  await page.fill('#edit-reps', '5');
+  await page.fill('#edit-load', '17.5');
+  await page.getByRole('button', { name: 'Save correction' }).click();
+  w = await live();
+  check('a set of a finished exercise is corrected mid-workout, and the workout does not move', await until(async () => /5 reps × 17\.5 kg/.test(await sets.nth(1).textContent())) && w.exercises[0].sets[1].actual.reps === 5 && w.exercises[0].sets[1].actual.load === 17.5
+    && w.exercises[0].sets[1].actual.edited === true && JSON.stringify(w.cursor) === at && w.status === 'active', JSON.stringify(w.exercises[0].sets[1].actual));
+  await page.locator('.sheet').getByRole('button', { name: 'Close' }).click();
+  // An exercise put off half way: its finished set can be corrected too, without going to it.
+  await tap(page); await tap(page);
+  const second = (await page.getByTestId('exercise-name').textContent()).trim();
+  await page.getByTestId('busy').click();
+  await page.getByTestId('later').click();
+  await page.getByTestId('progress').click();
+  const fix = page.getByTestId('overview-correct');
+  check('an exercise with sets still to do offers its finished ones for correcting', (await fix.count()) === 1 && (await fix.textContent()).trim() === `Correct the set done of ${second}`, await page.getByTestId('overview').textContent());
+  await fix.click();
+  await sets.first().waitFor();
+  check('its sets still to come cannot be touched there', await sets.nth(0).isEnabled() && await sets.nth(1).isDisabled() && (await page.locator('.sheet h3').textContent()) === second);
+  await page.locator('.sheet').getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'End workout' }).click();
+  await page.getByRole('button', { name: 'Finish and save' }).click();
+  await page.getByTestId('to-plan').waitFor();
+
+  // --- history by exercise and by machine
+  await tab(page, 'History').click();
+  await page.getByTestId('history-views').waitFor();
+  check('History can be read by workout, by exercise or by machine', (await page.getByTestId('history-views').getByRole('radio').allTextContents()).join() === 'Workouts,Exercises,Machines' && (await page.getByTestId('history-workouts').getAttribute('aria-checked')) === 'true');
+  await page.getByTestId('history-exercises').click();
+  const lifts = page.getByTestId('lift-link');
+  await lifts.first().waitFor();
+  check('every exercise on record is listed with how often and what was done last', /5 times/.test(await lifts.filter({ hasText: first.name }).textContent()) && page.url().endsWith('#history-exercises'), await page.getByTestId('lift-list').textContent());
+  await shot(page, '66-history-exercises');
+  await lifts.filter({ hasText: first.name }).click();
+  await page.getByTestId('lift-history').waitFor();
+  const top = page.getByTestId('lift-row').first();
+  check('an exercise has a screen of its own: the corrected set is in it, and the change against the time before', (await page.getByTestId('lift-name').textContent()) === first.name && (await page.getByTestId('lift-times').textContent()) === '5'
+    && /5 × 17\.5 kg/.test(await top.textContent()) && (await page.locator('.chart-dot').count()) === 5 && /rep/.test(await top.locator('.tag').textContent()), await top.textContent());
+  await shot(page, '67-exercise-history');
+  await top.click();
+  await page.getByTestId('session-history').first().waitFor();
+  check('a line of the history opens that workout', page.url().includes('#session-') && (await page.getByTestId('session-history').count()) > 0);
+  await page.getByTestId('session-history').first().click();
+  await page.getByTestId('lift-history').waitFor();
+  check('and a workout leads back to the history of each of its exercises', page.url().includes('#lift-') && await page.getByTestId('lift-history').isVisible());
+  await tab(page, 'History').click();
+  await page.getByTestId('history-machines').click();
+  const gear = page.getByTestId('gear-link');
+  await gear.first().waitFor();
+  check('equipment with workouts on record is listed', (await gear.filter({ hasText: 'Dumbbells' }).count()) === 1 && /times/.test(await gear.filter({ hasText: 'Dumbbells' }).textContent()), await page.getByTestId('gear-list').textContent());
+  await gear.filter({ hasText: 'Dumbbells' }).click();
+  await page.getByTestId('gear-summary').waitFor();
+  check('a piece of equipment shows what was done on it: its exercises, and the latest sets', (await page.getByTestId('gear-name').textContent()) === 'Dumbbells' && /Used in 5 workouts/.test(await page.getByTestId('gear-summary').textContent())
+    && (await page.getByTestId('gear-exercises').getByTestId('lift-link').count()) > 1 && (await page.getByTestId('gear-recent').getByTestId('lift-row').count()) > 1, await page.locator('main').textContent());
+  await shot(page, '68-machine-history');
+  await tab(page, 'Equipment').click();
+  const fromGym = page.getByTestId('gear-history');
+  await fromGym.first().waitFor();
+  check('the Equipment tab links to the history of what has been used', (await fromGym.count()) >= 2);
+  await fromGym.first().click();
+  await page.getByTestId('gear-name').waitFor();
+  check('and the link opens it', page.url().includes('#gear-') && await page.getByTestId('gear-name').isVisible());
+  lastPage = page;
+  check('no script errors with the built-in coach', errors.length === 0, errors.join(' | '));
+  await context.close();
+});
+
+part = 'K supplements by a model';
+await guarded(async () => {
+  const { context, page, errors } = await newPage();
+  const from = api.state.requests.length;
+  const sent = () => api.state.requests.slice(from).map((x) => { try { return JSON.parse(x.body.messages[0].content); } catch { return {}; } }).filter((x) => x.mode === 'interview');
+  await page.goto(`${BASE}#prefs`);
+  await page.fill('#api-key', 'sk-ant-test-key');
+  await page.locator('details summary').click();
+  await page.fill('#base-url', api.url);
+  await page.goto(`${BASE}#supps`);
+  await page.getByRole('heading', { name: 'No supplement plan yet' }).waitFor();
+  await page.fill('#supp-weight', '80');
+  check('with a model connected, the button names it', (await page.getByTestId('supp-write').textContent()).trim() === 'Have Claude write it');
+  await page.getByTestId('supp-write').click();
+  await page.getByTestId('supp-item').first().waitFor();
+  const names = async () => (await page.getByTestId('supp-item').locator('h4').allTextContents()).map((x) => x.trim());
+  let st = await state(page);
+  check('the model writes the plan: its lines are checked one by one, and it is marked as the model\'s', (await names()).join() === 'Creatine monohydrate,Zinc,Caffeine' && (await page.getByTestId('supp-source').textContent()) === 'From Claude'
+    && /240 mg/.test(await page.getByTestId('supp-item').filter({ hasText: 'Caffeine' }).textContent()) && st.supplements.items.find((x) => x.name === 'Zinc').when === 'any' && /short list on purpose/.test(await page.getByTestId('supp-note').textContent()), JSON.stringify(st.supplements.items));
+  check('it was sent the body weight and the preferences', sent().length === 1 && sent()[0].supplement_plan.body_weight_kg === 80 && sent()[0].supplement_plan.no_caffeine === false && sent()[0].user_message === 'Write my supplement plan');
+  await page.getByTestId('supp-add').click();
+  await page.fill('#supp-name', 'Magnesium');
+  await page.fill('#supp-dose', '300 mg');
+  await page.getByTestId('supp-save').click();
+  await page.getByTestId('supp-pref-noCaffeine').click();
+  await page.getByTestId('supp-write').click();
+  await until(async () => sent().length === 2 && !(await names()).includes('Caffeine'));
+  const again = sent()[1];
+  check('asked again, it gets the user\'s own line and the new preference, and the plan follows', again.supplement_plan.no_caffeine === true && again.supplement_plan.current_plan.some((x) => x.name === 'Magnesium' && x.added_by_user === true)
+    && (await names()).join() === 'Creatine monohydrate,Zinc,Magnesium' && /yours/.test(await page.getByTestId('supp-item').filter({ hasText: 'Magnesium' }).textContent()), (await names()).join());
+  await tab(page, 'Coach').click();
+  await say(page, 'Is my supplement plan fine as it is?');
+  await until(async () => sent().length === 3);
+  check('the chat changes it too, and shows where it is', await until(async () => (await page.getByTestId('open-supps').count()) === 1) && /creatine every day/.test(await page.locator('.chat').textContent()));
+  lastPage = page;
+  check('no script errors with a model', errors.length === 0, errors.join(' | '));
   await context.close();
 });
 

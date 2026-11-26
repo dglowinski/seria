@@ -15,6 +15,7 @@ import {
 } from '../domain/planner.js';
 import { inSessionHint, postSessionChanges, equipmentChanges, applyPlanChange, undoPlanChange, withValue, fromAiChanges, ruleSummary, isApplied, catchUp } from '../domain/progression.js';
 import { applyHint, withoutHint, startSession, newActivity, summarize } from '../domain/session.js';
+import { buildSupplements, fromAiSupplements, shortList } from '../domain/supplements.js';
 import * as store from '../store.js';
 import { ask, aiReady, aiSource, aiName, AiError, canLookUp, lookUpMachines } from './ai.js';
 import { interviewRequest, newPlanRequest, sessionRequest, equipmentRequest, trainNowRequest, nextRunRequest, activityRequest } from './prompts.js';
@@ -264,9 +265,23 @@ const asksRebuild = (text) => /\b(re-?build|re-?generate|re-?do|re-?make|re-?pla
 const SHAPES = ['goal', 'months', 'daysPerWeek', 'days', 'minutes', 'cycleWeeks', 'pairs', 'avoid', 'include', 'avoidTags'];
 const reshaped = (a, b) => SHAPES.some((k) => JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null));
 
+// Words about the supplement plan. For the built-in coach; a connected model reads this itself.
+const asksSupplements = (text) => /\bsupplement|\bcreatine\b|\bprotein powder\b|\bcaffeine\b|\bvitamin\b|\bomega/i.test(text);
+const noCaffeine = (text) => /\b(no|not|without|skip|avoid|drop|remove|stop|don't|dont)\b[^.?!]*\bcaffeine\b|\bcaffeine[- ]free\b/i.test(text);
+
+/** The built-in coach writes the supplement plan from the training rules. */
+function supplementsByRules(text = '') {
+  const cur = store.getState().supplements;
+  const prefs = noCaffeine(text) ? { ...cur.prefs, noCaffeine: true } : cur.prefs;
+  const next = buildSupplements({ ...cur, prefs });
+  store.set({ supplements: next });
+  store.say('coach', `${cur.source ? 'I went through your supplement plan again' : 'I wrote your supplement plan'} from the training rules: ${shortList(next.items)}. Each line says how much, when and why. You can add, change or take off any of them by hand.`, { supps: true });
+}
+
 /** One turn of the built-in coach. Returns true when the plan should be rebuilt right after. */
 function localTurn(text) {
   const st = store.getState();
+  if (asksSupplements(text)) { supplementsByRules(text); return false; }
   const asked = lastAsked(st.chat.slice(0, -1));
   const { patch, got, nothing } = parseProfile(text, { asked });
   let profile = mergeProfile(st.profile, patch);
@@ -321,26 +336,29 @@ export async function userSays(text) {
   setBusy(true);
   try {
     const st = store.getState();
-    const out = await ask(interviewRequest({ profile: st.profile, equipment: st.equipment, plan: st.plan, chat: st.chat.slice(0, -1), message, sessions: st.sessions, weights: st.weights }));
+    const out = await ask(interviewRequest({ profile: st.profile, equipment: st.equipment, plan: st.plan, chat: st.chat.slice(0, -1), message, sessions: st.sessions, weights: st.weights, supplements: st.supplements }));
     const now = store.getState();
     const profile = mergeAiProfile(now.profile, out.profile, now.equipment);
-    store.set({ profile });
+    // A supplement plan in the answer is the plan from now on; the message that brought it links to it.
+    const sup = out.supplements ? fromAiSupplements(out.supplements, src, now.supplements) : null;
+    store.set({ profile, ...(sup ? { supplements: sup } : {}) });
+    const more = sup ? { supps: true } : {};
     const changes = now.plan ? fromAiChanges(out.changes, { plan: now.plan, equipment: now.equipment, mode: 'after_session' }) : [];
     const textOut = [out.message, ...out.questions].filter(Boolean).join('\n') || 'Okay.';
     const complete = !missingFields(profile).length;
     if (changes.length) {
       // What the user asked for is done at once; the chat shows each change with its Undo.
       const update = recordUpdate({ mode: 'coach', source: src, changes });
-      store.say('coach', textOut, { via: src, kind: 'proposal', proposalId: update.id });
+      store.say('coach', textOut, { via: src, kind: 'proposal', proposalId: update.id, ...more });
     } else if (now.plan && complete && (out.rebuild_plan || out.plan || reshaped(now.profile, profile))) {
       // Asked for in words, or what the plan is built on changed: it is rebuilt now. The plan it replaces is kept and can be put back.
       // A model that answers with the whole plan right here is taken at its word, so the chat and the plan agree.
-      store.say('coach', out.message || 'I will build a new plan from that and your results so far.', { via: src });
+      store.say('coach', out.message || 'I will build a new plan from that and your results so far.', { via: src, ...more });
       rebuild = out.plan ? { ready: { plan: out.plan, outlook: out.outlook, questions: [], message: '' } } : {};
     } else if (!now.plan && out.ready_for_plan && complete) {
-      store.say('coach', textOut, { via: src, kind: 'assumptions' });
+      store.say('coach', textOut, { via: src, kind: 'assumptions', ...more });
     } else {
-      store.say('coach', textOut, { via: src });
+      store.say('coach', textOut, { via: src, ...more });
     }
   } catch (e) {
     if (e?.code !== 'cancelled') {
@@ -351,6 +369,14 @@ export async function userSays(text) {
     setBusy(false);
   }
   if (rebuild) await buildPlan(rebuild);
+}
+
+/**
+ * Ask the coach for the supplement plan, or to go through it again, without
+ * leaving the screen that asked. The exchange is in the chat like any other.
+ */
+export function writeSupplements() {
+  return userSays(store.getState().supplements.source ? 'Go through my supplement plan again' : 'Write my supplement plan');
 }
 
 const agoWords = (ts, now) => { const d = daysBetween(ts, now); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`; };

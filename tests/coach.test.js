@@ -8,7 +8,7 @@ import { providerSays, ROOM } from '../js/ai/errors.js';
 import { OUTPUT_SCHEMA, SYSTEM_PROMPT, LOOKUP_SYSTEM, interviewRequest, newPlanRequest, sessionRequest, equipmentRequest, lookupRequest, parseLookup, trainNowRequest, nextRunRequest, activityRequest } from '../js/ai/prompts.js';
 import { recommend, completeDay, queueState } from '../js/domain/schedule.js';
 import { askAgain, reviewRunning, setWeight } from '../js/ai/coach.js';
-import { userSays, buildPlan, canRestorePlan, restorePlan, recentCount } from '../js/ai/coach.js';
+import { userSays, buildPlan, canRestorePlan, restorePlan, recentCount, writeSupplements } from '../js/ai/coach.js';
 import { continueFrom, cycleNext } from '../js/domain/schedule.js';
 import { knownWeights, fillLoads, fitPlan, fillPairs, normalizePlan, dayMinutes } from '../js/domain/planner.js';
 import { progressSteps } from '../js/domain/progression.js';
@@ -76,7 +76,7 @@ test('claude profile: unknown ids and odd values are dropped', () => {
 });
 
 test('claude answer: missing or wrong fields never break the app', () => {
-  assert.deepEqual(tidy(null), { message: '', questions: [], profile: null, ready_for_plan: false, rebuild_plan: false, plan: null, changes: [], equipment: null, schedule: null, outlook: '' });
+  assert.deepEqual(tidy(null), { message: '', questions: [], profile: null, ready_for_plan: false, rebuild_plan: false, plan: null, changes: [], equipment: null, schedule: null, outlook: '', supplements: null });
   assert.equal(tidy({ outlook: '  Eight  weeks\nof steady work. ' }).outlook, 'Eight weeks of steady work.');
   assert.equal(tidy({ schedule: { order: [] } }).schedule, null, 'a schedule with no first session is not a schedule');
   assert.equal(tidy({ equipment: 'lots' }).equipment, null);
@@ -1220,4 +1220,34 @@ test('after a workout the model is asked to think the whole plan through, and ca
   assert.equal(back.touched, 1); assert.deepEqual(back.plan.days[1].exercises.map((x) => x.exerciseId), day.exercises.map((x) => x.exerciseId));
   assert.equal(tidy({ rebuild_plan: true }).rebuild_plan, true);
   assert.equal(JSON.parse(newPlanRequest({ profile: st.profile, equipment: st.equipment, weights: st.weights, plan: st.plan, why: 'The split no longer fits.' })).rebuild_reason, 'The split no longer fits.');
+});
+
+test('supplements: with no model connected, the chat writes the plan from the rules, and "no caffeine" is heard', async () => {
+  settledApp();
+  const { id, version } = store.getState().plan;
+  await userSays('Write my supplement plan');
+  let st = store.getState();
+  assert.equal(st.supplements.source, 'rules');
+  assert.deepEqual(st.supplements.items.map((x) => x.name), ['Creatine monohydrate', 'Protein powder', 'Caffeine']);
+  let msg = st.chat.slice(-1)[0];
+  assert.equal(msg.supps, true, 'the message links to the plan it wrote');
+  assert.match(msg.text, /^I wrote your supplement plan from the training rules: Creatine monohydrate, Protein powder and 1 more\./);
+  assert.deepEqual([st.plan.id, st.plan.version], [id, version], 'the training plan is not touched');
+  await userSays('no caffeine for me please');
+  st = store.getState();
+  msg = st.chat.slice(-1)[0];
+  assert.equal(st.supplements.prefs.noCaffeine, true);
+  assert.deepEqual(st.supplements.items.map((x) => x.name), ['Creatine monohydrate', 'Protein powder']);
+  assert.match(msg.text, /^I went through your supplement plan again from the training rules: Creatine monohydrate and Protein powder\./);
+  // The button on the Supplements screen says the same thing in the chat.
+  store.set({ supplements: { ...st.supplements, prefs: { ...st.supplements.prefs, weightKg: 90, littleSun: true } } });
+  await writeSupplements();
+  st = store.getState();
+  assert.equal(st.chat.slice(-2)[0].text, 'Go through my supplement plan again');
+  assert.deepEqual(st.supplements.items.map((x) => x.name), ['Creatine monohydrate', 'Protein powder', 'Vitamin D']);
+  assert.match(st.supplements.items[1].why, /about 145 g for you/);
+  assert.deepEqual([st.plan.id, st.plan.version], [id, version]);
+  // Words about training still reach the training side.
+  await userSays('Make it four days a week');
+  assert.equal(store.getState().profile.daysPerWeek, 4);
 });

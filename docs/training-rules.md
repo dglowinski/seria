@@ -1,6 +1,6 @@
-# Seria training rules, version 1.7.0
+# Seria training rules, version 1.8.0
 
-Last updated 2026-11-18. Generated from `js/domain/rules.js` with `npm run rules-doc`. Do not edit by hand: change the rules file, bump `RULES_VERSION`, and run the script again.
+Last updated 2026-11-26. Generated from `js/domain/rules.js` with `npm run rules-doc`. Do not edit by hand: change the rules file, bump `RULES_VERSION`, and run the script again.
 
 This is the one set of rules behind the app. Three things read it:
 
@@ -215,6 +215,38 @@ Seria is not medical advice. Stop if something hurts and see a professional.
 - Source: App convention
 - In the code: `exercise patterns`
 
+## Supplements
+
+**SUP-1.** Supplements come after training, food and sleep, and most do nothing. The plan holds only what the evidence supports for lifting, in the doses the evidence used, and says why each one is there. It is general guidance for healthy adults, not medical advice: with a health condition, medication or pregnancy, ask a doctor or pharmacist first.
+
+- Source: IOC 2018; App convention
+- In the code: `SUPPLEMENTS`
+
+**SUP-2.** Creatine monohydrate, 3 to 5 g every day, at any time of day. It is the best-studied supplement for strength and muscle. It works by building up over three to four weeks, so it is taken on rest days too and needs no loading phase. Not for people with kidney disease unless a doctor agrees.
+
+- Source: ISSN 2017 (creatine); IOC 2018
+- In the code: `SUPPLEMENTS.creatineG`
+
+**SUP-3.** Protein: about 1.6 g per kg of body weight a day, from food first. Protein powder only fills the gap on days food falls short, 20 to 40 g of protein a serving. More than that total adds little.
+
+- Source: Morton 2018; ISSN 2017 (protein)
+- In the code: `SUPPLEMENTS.proteinPerKg`, `SUPPLEMENTS.proteinServingG`
+
+**SUP-4.** Caffeine is optional: about 3 mg per kg of body weight, 30 to 60 minutes before training, from coffee or a tablet. Not within 6 hours of bedtime, no more than 400 mg a day from everything, and not at all for someone who says no to it, is pregnant, or has heart or blood-pressure trouble.
+
+- Source: ISSN 2021 (caffeine); EFSA 2015 (caffeine)
+- In the code: `SUPPLEMENTS.caffeinePerKg`, `SUPPLEMENTS.caffeineDayMaxMg`
+
+**SUP-5.** Vitamin D and omega-3 are for health, not for lifting, and only for those who are short of them: vitamin D, 1000 to 2000 IU a day in months with little sun (a blood test settles it; not above 4000 IU a day without a doctor), and omega-3, 250 to 500 mg of EPA and DHA a day for someone who rarely eats oily fish.
+
+- Source: Endocrine Society 2011; EFSA 2012 (vitamin D); EFSA 2010 (fats)
+- In the code: `SUPPLEMENTS.vitaminDIU`, `SUPPLEMENTS.omega3Mg`
+
+**SUP-6.** Left out on purpose: BCAAs and glutamine (nothing they do is left once protein is enough), testosterone boosters, fat burners and pre-workout blends with undisclosed doses. What the user takes already and adds by hand stays on the list; what the user takes off is not put back.
+
+- Source: IOC 2018; ISSN 2017 (protein); App convention
+- In the code: `supplement plan`
+
 ## Numbers
 
 ### Sets, reps and rest by goal
@@ -311,6 +343,15 @@ Slots are filled in this order. When time is short they are dropped from the end
 - **Zhang 2025.** Zhang X, Weakley J, Li H, Li Z, García-Ramos A. Superset versus traditional resistance training prescriptions: a systematic review and meta-analysis exploring acute and chronic effects on mechanical, metabolic, and perceptual variables. Sports Med. 2025. <https://doi.org/10.1007/s40279-025-02176-8>
 - **Iversen 2021.** Iversen VM, Norum M, Schoenfeld BJ, Fimland MS. No time to lift? Designing time-efficient training programs for strength and hypertrophy: a narrative review. Sports Med. 2021;51(10):2079-2095. <https://doi.org/10.1007/s40279-021-01490-1>
 - **Robbins 2010.** Robbins DW, Young WB, Behm DG, Payne WR. Agonist-antagonist paired set resistance training: a brief review. J Strength Cond Res. 2010;24(10):2873-2882. <https://doi.org/10.1519/JSC.0b013e3181f00bfc>
+- **ISSN 2017 (creatine).** Kreider RB, Kalman DS, Antonio J, et al. International Society of Sports Nutrition position stand: safety and efficacy of creatine supplementation in exercise, sport, and medicine. J Int Soc Sports Nutr. 2017;14:18. <https://doi.org/10.1186/s12970-017-0173-z>
+- **ISSN 2017 (protein).** Jäger R, Kerksick CM, Campbell BI, et al. International Society of Sports Nutrition position stand: protein and exercise. J Int Soc Sports Nutr. 2017;14:20. <https://doi.org/10.1186/s12970-017-0177-8>
+- **Morton 2018.** Morton RW, Murphy KT, McKellar SR, et al. A systematic review, meta-analysis and meta-regression of the effect of protein supplementation on resistance training-induced gains in muscle mass and strength in healthy adults. Br J Sports Med. 2018;52(6):376-384. <https://doi.org/10.1136/bjsports-2017-097608>
+- **ISSN 2021 (caffeine).** Guest NS, VanDusseldorp TA, Nelson MT, et al. International Society of Sports Nutrition position stand: caffeine and exercise performance. J Int Soc Sports Nutr. 2021;18(1):1. <https://doi.org/10.1186/s12970-020-00383-4>
+- **EFSA 2015 (caffeine).** EFSA Panel on Dietetic Products, Nutrition and Allergies. Scientific Opinion on the safety of caffeine. EFSA Journal. 2015;13(5):4102. <https://doi.org/10.2903/j.efsa.2015.4102>
+- **IOC 2018.** Maughan RJ, Burke LM, Dvorak J, et al. IOC consensus statement: dietary supplements and the high-performance athlete. Br J Sports Med. 2018;52(7):439-455. <https://doi.org/10.1136/bjsports-2018-099027>
+- **Endocrine Society 2011.** Holick MF, Binkley NC, Bischoff-Ferrari HA, et al. Evaluation, treatment, and prevention of vitamin D deficiency: an Endocrine Society clinical practice guideline. J Clin Endocrinol Metab. 2011;96(7):1911-1930. <https://doi.org/10.1210/jc.2011-0385>
+- **EFSA 2012 (vitamin D).** EFSA Panel on Dietetic Products, Nutrition and Allergies. Scientific Opinion on the Tolerable Upper Intake Level of vitamin D. EFSA Journal. 2012;10(7):2813. <https://doi.org/10.2903/j.efsa.2012.2813>
+- **EFSA 2010 (fats).** EFSA Panel on Dietetic Products, Nutrition and Allergies. Scientific Opinion on Dietary Reference Values for fats, including saturated fatty acids, polyunsaturated fatty acids, monounsaturated fatty acids, trans fatty acids, and cholesterol. EFSA Journal. 2010;8(3):1461. <https://doi.org/10.2903/j.efsa.2010.1461>
 - **App convention.** Practical convention chosen for this app. Not taken from a study; change it if it does not suit you.
 
 The journal references were checked against their DOI records on 2026-11-13. Rules marked "App convention" are practical choices made for this app, not findings from a study.

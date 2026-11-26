@@ -71,6 +71,7 @@ export function CoachScreen() {
   const chat = all.slice(all.length - shown);
   const lastAssumptions = [...all].reverse().find((m) => m.kind === 'assumptions')?.id;
   const lastPlan = [...all].reverse().find((m) => m.kind === 'plan')?.id;
+  const lastSupps = [...all].reverse().find((m) => m.supps)?.id;
   // A rebuild can be taken back from the message that announced it, until a workout is done on the new plan.
   const undoAt = canRestorePlan(state) ? [...all].reverse().find((m) => m.kind === 'plan')?.id : null;
   const lastCoach = [...all].reverse().find((m) => m.role === 'coach' && m.kind !== 'notice');
@@ -100,6 +101,7 @@ export function CoachScreen() {
           ${m.text && html`<p class=${`bubble ${m.role === 'user' ? 'reply' : ''} ${m.kind === 'notice' ? 'notice' : ''}`} data-role=${m.role}>${m.text}${m.via && m.via !== 'rules' ? html`<span class="via">${sourceName(m.via)}</span>` : ''}</p>`}
           ${m.kind === 'assumptions' && m.id === lastAssumptions && html`<${Assumptions} live />`}
           ${m.kind === 'plan' && m.id === lastPlan && html`<button class="cta card" data-testid="open-plan" onClick=${() => go('plan')}>Open my plan</button>`}
+          ${m.supps && m.id === lastSupps && html`<button class="cta ghost card" data-testid="open-supps" onClick=${() => go('supps')}>Open my supplement plan</button>`}
           ${m.kind === 'plan' && m.replaced && m.id === undoAt && html`<button class="cta ghost card" data-testid="restore-plan" disabled=${busy} onClick=${() => { if (restorePlan()) toast('The old plan is back'); }}>Put the old plan back</button>`}
           ${m.kind === 'proposal' && (state.proposals.find((p) => p.id === m.proposalId)?.changes || []).map((c) => html`<${ChangeCard} key=${c.id} p=${{ id: m.proposalId }} c=${c} />`)}
         `)}

@@ -48,6 +48,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .top-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .top-title b { font-size: 17px; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .top small { color: var(--muted); font-size: 13px; }
+.top .total { font-variant-numeric: tabular-nums; font-size: 15px; flex: none; }
 .icon-btn { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; color: var(--muted); flex: none; }
 .icon-btn:active { background: var(--panel); }
 .icon-btn svg, .tabs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -242,6 +243,16 @@ select.input { appearance: none; }
 .motion.three canvas { display: block; width: 100%; aspect-ratio: 1 / 1; }
 .motion.three .motion-play { font-size: 12px; right: 5px; bottom: 5px; }
 canvas.viewer { display: block; width: 100%; max-width: 440px; aspect-ratio: 1 / 1; margin: 0 auto; touch-action: pan-y; cursor: grab; }
+/* ---------- the chart on an exercise's history: one line, thin, with the grid kept faint */
+.chart { margin: 0; display: grid; gap: 4px; }
+.chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; cursor: crosshair; }
+.chart-grid { stroke: var(--line); stroke-width: 1; }
+.chart-mark { stroke: var(--pad); stroke-width: 1; }
+.chart-line { stroke: var(--accent); fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart-dot { fill: var(--accent); stroke: var(--base); stroke-width: 2; }
+.chart-text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.sub.link, button.sub.link { color: var(--accent); font-weight: 700; }
+
 .rule { border-top: 1px solid var(--line); padding-top: 12px; }
 .rule code, code { font: inherit; font-size: 13px; color: var(--muted); }
 .cite { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }

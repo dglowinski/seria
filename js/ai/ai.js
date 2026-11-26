@@ -67,6 +67,7 @@ export function tidy(out) {
     equipment: o.equipment && typeof o.equipment === 'object' ? o.equipment : null,
     schedule: o.schedule && typeof o.schedule === 'object' && typeof o.schedule.first_session_id === 'string' ? o.schedule : null,
     outlook: typeof o.outlook === 'string' ? o.outlook.replace(/\s+/g, ' ').trim().slice(0, 1200) : '',
+    supplements: o.supplements && typeof o.supplements === 'object' && Array.isArray(o.supplements.items) ? o.supplements : null,
   };
 }
 

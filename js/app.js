@@ -12,12 +12,14 @@ import { EquipmentScreen } from './ui/equipment.js';
 import { PrefsScreen, RulesScreen, APP_VERSION } from './ui/prefs.js';
 import { Workout } from './ui/workout.js';
 import { WeightsScreen } from './ui/weights.js';
+import { LiftScreen, GearScreen } from './ui/lifts.js';
+import { SuppsScreen } from './ui/supps.js';
 import { retryPending, reviewEquipment, isBusy, reviewRunning, levelWithRecords } from './ai/coach.js';
 
 const TABS = [['plan', 'Plan'], ['coach', 'Coach'], ['history', 'History'], ['equipment', 'Equipment']];
-const TAB_OF = { plan: 'plan', day: 'plan', review: 'plan', weights: 'plan', coach: 'coach', history: 'history', session: 'history', equipment: 'equipment' };
-const SUB_TITLE = { day: 'Session', review: 'What changed', weights: 'Weights', session: 'Workout', prefs: 'Settings', rules: 'Training rules' };
-const PARENT = { day: 'plan', review: 'plan', weights: 'plan', session: 'history', prefs: 'plan', rules: 'prefs' };
+const TAB_OF = { plan: 'plan', day: 'plan', review: 'plan', weights: 'plan', supps: 'plan', coach: 'coach', history: 'history', session: 'history', lift: 'history', gear: 'history', equipment: 'equipment' };
+const SUB_TITLE = { day: 'Session', review: 'What changed', weights: 'Weights', supps: 'Supplements', session: 'Workout', lift: 'History', gear: 'History', prefs: 'Settings', rules: 'Training rules' };
+const PARENT = { day: 'plan', review: 'plan', weights: 'plan', supps: 'plan', session: 'history', lift: 'history', gear: 'history', prefs: 'plan', rules: 'prefs' };
 
 function Screen({ route }) {
   switch (route.name) {
@@ -25,7 +27,10 @@ function Screen({ route }) {
     case 'review': return html`<${ReviewScreen} />`;
     case 'weights': return html`<${WeightsScreen} />`;
     case 'coach': return html`<${CoachScreen} />`;
-    case 'history': return html`<${HistoryScreen} />`;
+    case 'supps': return html`<${SuppsScreen} />`;
+    case 'history': return html`<${HistoryScreen} view=${route.param} />`;
+    case 'lift': return html`<${LiftScreen} exerciseId=${route.param} />`;
+    case 'gear': return html`<${GearScreen} equipmentId=${route.param} />`;
     case 'session': return html`<${SessionScreen} sessionId=${route.param} />`;
     case 'equipment': return html`<${EquipmentScreen} />`;
     case 'prefs': return html`<${PrefsScreen} />`;

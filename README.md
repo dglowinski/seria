@@ -66,16 +66,28 @@ The rules behind this are in `js/domain/schedule.js` and in the "A plan that mov
 - **What to aim for.** Each set says whether to stop at the target or push on: sets before the last stop with reps in reserve, the last set of an exercise may go past the target.
 - **Machine busy? Not now.** Come back to the exercise later (it moves to the end of the workout), do one of the session's optional extras in the meantime (the exercise you put aside is next after it), do another one instead (same movement first, then same muscles), or drop it for today. "Another exercise or machine" lists everything your equipment allows, with a search box. A machine that is not on your list can be named right there: it is used at once and saved with your equipment, so it is offered from then on.
 - **Add a set or an exercise.** The plan is where a workout starts, not a fence around it. "Add a set or an exercise" gives one more set of the exercise in hand (or of the one just finished), or any other exercise your equipment allows; on the last step of a workout it comes up at once. Extra work goes on record and counts toward your week, but it is never held against the plan: a short extra set does not cost you a step, and what you added and did not do leaves no trace.
-- **The whole workout at a glance.** Tap "Exercise 2 of 5" at the top to see every exercise and jump to any that still has sets to do.
+- **The whole workout at a glance.** Tap "Exercise 2 of 5" at the top to see every exercise and jump to any that still has sets to do. A finished exercise opens instead: its sets are listed, and a tap on one corrects its reps, weight or reps left, at any point in the workout. A set that was skipped can be put on record the same way.
+- **How long you have been at it.** A small clock next to "Workout" counts up from the start of the session.
+- **What you did last time.** Under the sets, one small line gives the last workout's sets for this exercise. "History" opens the rest over the workout.
 - **A missed set changes the sets to come at once,** with the reason and an Undo on screen.
 - **Feel like a bit more?** When the planned sets are done, the workout offers the session's optional extras. "Do it" brings one up as the next exercise; "Finish workout" ends without them. You can also add one earlier from the workout overview, and it waits at the end. An extra you do is saved and moves on like any other exercise; one you leave is not a miss.
 - **Everything is logged with its time:** when each set started and ended, how long rests really were, every nudge, undo, skip and swap, and when the screen went off. The summary compares your rests with the plan, and "Every step, with times" in History shows the log.
 - **After the workout** you get a summary in words and the plan is updated. With a model connected and the phone online, the model does this: the summary shows "Claude is thinking" until it answers, and nothing changes before that. The training rules step in only when the model cannot be reached. With no connection they update the plan at once, the plan says "will be updated when you are online", and the model's review is asked for as soon as the phone is back online. If the model fails for another reason, the screen says why, the rules update the plan, and "Ask again" tries once more.
 - **Correcting a workout later.** Fix a set in History and, if it is your latest workout, the plan is worked out again from the corrected numbers. Deleting the latest workout takes its changes back and puts its session on the list again.
 
+### History, by workout, exercise or machine
+
+The History tab lists your workouts, and can also be read by exercise or by machine. An exercise has a screen of its own: how often it was done and since when, the best set, a small chart of the strongest set of each workout, and every workout with its sets, what the plan asked for, and how it moved against the time before. A machine shows the exercises done on it and the latest sets. The Equipment tab links to the history of anything that has been used.
+
 ### Signals when the rest ends
 
 With the screen on, the phone beeps and buzzes. With the screen off a web page is not allowed to vibrate. The only way is a notification, and the phone decides how that buzzes. Turn on "Signal with the screen off" in Settings (stand-alone app only, best when added to the home screen), then use "Test the signal" with the phone locked. The beep is put on the audio clock when the rest starts, and a tone too quiet to hear keeps the page running during the rest, so the signal has the best chance of coming on time. This part could not be tried on a real phone while building.
+
+## The supplement plan
+
+"Supplements" on the Plan tab holds a short list: what to take, how much, when and why. The coach writes it. With no model connected the training rules do: creatine every day, protein powder only to fill a gap, caffeine before training as an option, and vitamin D or omega-3 only when you say you get little sun or rarely eat oily fish. Give your body weight and the doses are worked out for you. A connected model writes it instead, from the same rules and from what you tell it in the chat ("I already take magnesium", "no caffeine").
+
+You can add a line of your own, change any line, or take one off. What you took off is not put back, and what you added stays when the plan is written again. The rules behind it are SUP-1 to SUP-6 in the rules library, with their sources. It is general guidance for healthy adults, not medical advice.
 
 ## The weights you lift
 
@@ -184,6 +196,8 @@ js/domain/planner.js                      builds the plan, estimates time
 js/domain/schedule.js                     what to train today, the order and rests of what follows
 js/domain/session.js                      the workout: ready, set, rest, next, summary, and its log
 js/domain/progression.js                  reads results, makes changes to the plan, and can undo them
+js/domain/records.js                      the history of one exercise or one machine, read from the saved workouts
+js/domain/supplements.js                  the supplement plan: the rules' version, a model's, and changes by hand
 js/ai/prompts.js                          the prompt, the answer schema, the request data
 js/ai/ai.js                               picks the provider, checks the answer
 js/ai/claude.js                           the two ways to reach Claude
@@ -196,6 +210,8 @@ js/ui/stage3d.js                          the one 3D stage: figure, equipment, f
 js/ui/figure3d.js                         puts the modelled figure on the stage
 assets/figure.bin                         the modelled figure: skin, bones and two pictures (built by npm run figure)
 js/ui/pick.js                             pick any exercise by hand, or name a machine that is not on the list
+js/ui/lifts.js                            history of an exercise and of a machine, with its chart
+js/ui/supps.js                            the supplement plan
 vendor/                                   Preact + htm, the Anthropic SDK, the OpenAI SDK and the needed parts of three.js, built by npm run vendor
 docs/training-rules.md                    the rules as a document, generated from rules.js
 scripts/                                  local server, icon, vendor, figure, rules-doc and single-file builders
@@ -214,6 +230,7 @@ report/                                   the build report, test results and scr
 ## Limits to know about
 
 - Weights are in kilograms only.
+- The supplement plan is general guidance for healthy adults, taken from published position stands. It is not medical advice, and no dietitian or doctor has looked at it. A model's version of it was only tried with a stand-in.
 - The claude.ai page and the stand-alone app do not share data. Move it with a backup file.
 - Cloud sync is simple: the newest main record wins, workouts are merged one by one. It is meant for one person, mostly on one device at a time.
 - With the screen off, the rest-over signal is a notification, and only in the stand-alone app. Whether the phone buzzes for it is up to the phone's notification settings, and it was not tried on a real phone. The countdown itself is always right, because it is stored as an end time.
