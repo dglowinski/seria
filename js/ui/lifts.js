@@ -56,7 +56,8 @@ function Chart({ series, entries, loadType, by }) {
   const both = by === 'load'; // weight above, reps below
   const W = 320; const L = 10; const R = 10; const T = 22;
   const A = 86; // height of the upper chart's plot
-  const GAP = 34; // room between the two for the lower one's labels
+  const GAP = 34; // room between the two for the lower one's label
+  // Each chart says its range once, above its top line, where no point can sit: the top line is the high end, the bottom line the low end.
   const Bh = both ? 40 : 0; // height of the lower chart's plot
   const H = T + A + (both ? GAP + Bh : 0) + 24;
   const span = (list) => [Math.min(...list), Math.max(...list)];
@@ -84,13 +85,11 @@ function Chart({ series, entries, loadType, by }) {
     <svg viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${label} onPointerDown=${near} onPointerMove=${near}>
       <line class="chart-grid" x1=${L} x2=${W - R} y1=${y(hi)} y2=${y(hi)} />
       ${hi !== lo && html`<line class="chart-grid" x1=${L} x2=${W - R} y1=${y(lo)} y2=${y(lo)} />`}
-      <text class="chart-text" x=${L} y=${y(hi) - 6}>${unit(hi)}</text>
-      ${hi !== lo && html`<text class="chart-text" x=${W - R} y=${y(lo) - 6} text-anchor="end">${unit(lo)}</text>`}
+      <text class="chart-text" data-testid="lift-chart-range" x=${L} y=${y(hi) - 6}>${hi === lo ? unit(hi) : `${unit(lo)} to ${unit(hi)}`}</text>
       ${both && html`
         <line class="chart-grid" x1=${L} x2=${W - R} y1=${yr(rhi)} y2=${yr(rhi)} />
         ${rhi !== rlo && html`<line class="chart-grid" x1=${L} x2=${W - R} y1=${yr(rlo)} y2=${yr(rlo)} />`}
-        <text class="chart-text" data-testid="lift-chart-reps" x=${L} y=${yr(rhi) - 6}>${rhi} reps</text>
-        ${rhi !== rlo && html`<text class="chart-text" x=${W - R} y=${yr(rlo) - 6} text-anchor="end">${rlo} reps</text>`}`}
+        <text class="chart-text" data-testid="lift-chart-reps" x=${L} y=${yr(rhi) - 6}>${rhi === rlo ? `${rhi} reps` : `${rlo} to ${rhi} reps`}</text>`}
       <text class="chart-text" x=${W - R} y=${H - 4} text-anchor="end">${day(last.at)}</text>
       <text class="chart-text" x=${L} y=${H - 4}>${day(first.at)}</text>
       <line class="chart-mark" x1=${x(at)} x2=${x(at)} y1=${T - 6} y2=${H - 18} />

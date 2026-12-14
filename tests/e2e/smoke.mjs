@@ -1552,6 +1552,7 @@ await guarded(async () => {
 
   // --- a station is taken: split the pair for today
   await page.getByTestId('busy').click();
+  check('the line that names a superset has its own way to split it', (await page.getByTestId('split-pair').count()) === 1);
   check('"Machine busy?" offers to split a pair', /done in turns with/.test(await page.locator('.sheet').textContent()) && (await page.getByTestId('unpair').count()) === 1);
   await page.getByTestId('unpair').click();
   st = await state(page);
@@ -2142,7 +2143,7 @@ await guarded(async () => {
   const read = sheet.getByTestId('lift-chart-read');
   const newest = (await read.textContent()).trim();
   check('the history opens over the workout: how often, the best set, a chart and every workout', (await sheet.getByTestId('lift-times').textContent()) === '4' && /20 kg × \d+/.test(await sheet.getByTestId('lift-best').textContent())
-    && (await sheet.locator('.chart-dot').count()) === 4 && (await sheet.getByTestId('lift-row').count()) === 4 && /\+2\.5 kg/.test(await sheet.getByTestId('lift-row').first().textContent()) && /20 kg × \d+/.test(newest), await sheet.textContent());
+    && (await sheet.locator('.chart-dot').count()) === 4 && (await sheet.locator('.chart-rep').count()) === 4 && / reps$/.test(await sheet.getByTestId('lift-chart-reps').textContent()) && (await sheet.getByTestId('lift-row').count()) === 4 && /\+2\.5 kg/.test(await sheet.getByTestId('lift-row').first().textContent()) && /20 kg × \d+/.test(newest), await sheet.textContent());
   const box = await sheet.locator('.chart svg').boundingBox();
   await page.mouse.click(box.x + 14, box.y + box.height / 2);
   check('touching the chart reads out that workout', await until(async () => /12\.5 kg × \d+/.test(await read.textContent())) && (await read.textContent()).trim() !== newest, await read.textContent());
