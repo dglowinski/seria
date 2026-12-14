@@ -1,8 +1,8 @@
 {
-  "ranAt": "2026-11-26T16:53:41.928Z",
+  "ranAt": "2026-12-14T09:25:34.032Z",
   "browser": "Google Chrome (headless), Pixel 7 profile",
-  "total": 404,
-  "passed": 404,
+  "total": 405,
+  "passed": 405,
   "failed": 0,
   "results": [
     {
@@ -1724,6 +1724,12 @@
     {
       "part": "H pairs and the band",
       "name": "the rests inside a pair are saved as the short ones they were planned to be",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "part": "H pairs and the band",
+      "name": "the line that names a superset has its own way to split it",
       "ok": true,
       "detail": ""
     },

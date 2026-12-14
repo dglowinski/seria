@@ -141,6 +141,17 @@ const v11 = [
   ['The long view.', 'A plain-words outlook on the Plan tab: what this round holds, how it gets harder, what changes round to round, what happens when it stalls, and what would be added with more time. A connected model adds its own.'],
 ];
 
+// Version 1.13: the answer format Claude takes, reps in the chart, weight and step in a workout, reps kept across sessions, a split, a new machine.
+const v113 = [
+  ['Claude takes the requests again (1.12.1).', 'With an API key, Claude turned down every request, the connection test included. The app tells Claude the exact shape of the answer it wants, and Claude allows at most 16 fields in it that may be either a value or empty. The app had 20. Nine of them now use an empty text or 0 instead, which leaves 11, and a test fails if the count goes above 12. Not tried against the real service from here: the stand-in used in these tests does not count such fields.'],
+  ['Reps in the history chart.', 'The chart of an exercise drew the weight of the strongest set of each workout. Weeks of adding reps at one weight showed as a flat line. It now has two small charts on one time line: the weight above and the reps of that set below, each with its own scale. The line under the chart names the workout that is picked and lists all its sets.'],
+  ['Weight and step, changed in the workout.', 'Before a set, "Weight and step" opens a sheet with the weight for the sets still to come and the smallest step the equipment allows. During the rest, the step can be changed where the weight is. The step is kept for the exercise: in the weights on record and in the plan. A step changed on the Weights screen while a workout was running used to be put back by the next set saved; the workout now takes it.'],
+  ['A rep target that was met is not taken down.', 'An exercise can be in two sessions with different rep ranges, or in one session and as an optional extra in another. The reps earned in one were written over the other as they were. That could take a rep off a target that had just been met (cable fly: 11, 11, 11 as planned, then 10), and it stretched the range. A step is now read against the entry the workout was done on. The other entry keeps to its own range and only ever goes up. 8,640 simulated workouts done as planned found 261 such drops before the change and none after.'],
+  ['A superset split in one tap.', 'The line that says "In turns with ..." has a Split link. It was only reachable through "Machine busy?". The split is for today; the plan keeps the superset.'],
+  ['A kneeling leg curl.', 'New in the catalog: the kneeling leg curl, one leg at a time, as on an iso-lateral machine. It has a movement of its own in the flat drawing and in 3D: the body leans on a pad, one knee rests, the other leg curls the roller. A machine of the gym\'s own with "kneeling leg curl" in its name is shown the same way.'],
+  ['The machine list as a file.', 'The pictures show a machine of the same kind, not the one in the gym. The Equipment tab can now save the list of machines to a file: which machine, which maker and model, how it is loaded, where that was read, and how the app draws it now. It holds nothing about the training. It is the first half of drawing machines as they really look; the drawing itself is done per machine, from the maker\'s material.'],
+];
+
 // Version 1.12: history by exercise and machine, a finished exercise that opens, a supplement plan, the workout clock.
 const v112 = [
   ['The history of an exercise, and of a machine.', 'History can now be read three ways: by workout, by exercise and by machine. An exercise has a screen of its own: how often it was done and since when, the best set, a small chart of the strongest set of each workout, and every workout with its sets, what the plan asked for that day, and how it moved against the time before. A machine shows the exercises done on it and the latest sets. Where an exercise is shown, in a session of the plan and in a workout, one small line says what you did the last time and opens the history. In a workout it opens over the workout, which stays where it was. The Equipment tab links to the history of anything that has been used. With nothing on record, none of this shows.'],
@@ -388,6 +399,12 @@ ol.steps { padding-left: 20px; display: flex; flex-direction: column; gap: 8px; 
       <div class="rowx head"><span>The design says</span><span>Status</span><span>The app does</span></div>
       ${spec.map(([a, s, b]) => `<div class="rowx"><span>${esc(a)}</span><span><span class="pill ${s === 'changed' ? 'mostly' : s}">${s === 'done' ? 'Done' : s === 'changed' ? 'Changed' : 'Mostly'}</span></span><span class="muted">${esc(b)}</span></div>`).join('\n      ')}
     </div>
+  </section>
+
+  <section>
+    <p class="eyebrow">New in version 1.13</p>
+    <h2>Reps in the chart, weight and step in the workout, reps that stay, a split, a new machine</h2>
+    <div>${v113.map(([a, b]) => `<div class="pair"><b>${esc(a)}</b><span class="muted">${esc(b)}</span></div>`).join('')}</div>
   </section>
 
   <section>

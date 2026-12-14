@@ -1,6 +1,6 @@
 {
   "url": "https://dglowinski.github.io/seria/",
-  "ranAt": "2026-11-26T16:54:31.950Z",
+  "ranAt": "2026-12-14T09:25:43.653Z",
   "browser": "Google Chrome (headless), Pixel 7 profile",
   "total": 41,
   "passed": 41,
@@ -141,7 +141,7 @@
       "detail": ""
     },
     {
-      "name": "the release is version 1.12.0, and the coach is sent the workouts on record and where the cycle stands",
+      "name": "the release is version 1.13.0, and the coach is sent the workouts on record and where the cycle stands",
       "ok": true,
       "detail": ""
     },
