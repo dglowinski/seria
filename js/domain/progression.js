@@ -157,13 +157,16 @@ export function postSessionChanges(session, plan, past = []) {
     // Optional extras count too: one that was done moves on like any other exercise.
     const entries = plan.days.flatMap((d) => allEntries(d).filter((p) => p.exerciseId === ex.exerciseId).map((p) => ({ d, p })));
     if (!entries.length) continue;
-    const planEx = entries[0].p;
+    // The entry the workout was done on says where the reps stand. The same exercise can be in another
+    // session with a rep target of its own.
+    const planEx = (entries.find((x) => x.p.key === ex.key) || entries[0]).p;
     const f = facts(ex);
     if (!f.done.length) continue;
     const curLoad = planEx.load?.value ?? null;
     const curReps = planEx.reps;
     const step = planEx.load?.step ?? ex.step;
-    const base = { scope: 'exercise', exerciseId: ex.exerciseId, exerciseName: ex.name, dayIds: entries.map((x) => x.d.id) };
+    // `range` is the rep range the result was earned in: an entry of the exercise with another range keeps to its own.
+    const base = { scope: 'exercise', exerciseId: ex.exerciseId, exerciseName: ex.name, dayIds: entries.map((x) => x.d.id), range: [planEx.repLo, planEx.repHi] };
     const add = (c) => changes.push({ id: uid('chg'), ...base, ...c });
     const bw = ex.loadType === 'bodyweight';
     const loadLabel = (v) => fmtLoadShort(ex.loadType, v);
@@ -413,16 +416,22 @@ export function applyPlanChange(plan, change, equipment, weights = {}) {
   for (const { d, ex } of targets) {
     const list = (d.optional || []).includes(ex) ? 'optional' : 'exercises';
     const item = { dayId: d.id, key: ex.key, index: d[list].indexOf(ex), field: change.field, list };
+    // A step earned in one rep range, written to the same exercise where it has another range (in another session,
+    // or as an optional extra): the reps stay inside that range, and a rep target is never taken down by it.
+    const other = Array.isArray(change.range) && (ex.repLo !== change.range[0] || ex.repHi !== change.range[1]);
+    const within = (v) => Math.min(Math.max(clampInt(v, 1, 30), ex.repLo), ex.repHi);
     if (change.field === 'load') {
       item.before = { load: ex.load ? { ...ex.load } : null, reps: ex.reps };
       if (!(ex.exerciseId in undo.weights)) undo.weights[ex.exerciseId] = w[ex.exerciseId] ? { ...w[ex.exerciseId] } : null;
       const step = ex.load?.step ?? w[ex.exerciseId]?.step ?? PROGRESSION.defaultStep[ex.loadType] ?? 2.5;
       ex.load = { value: change.value, step };
       w[ex.exerciseId] = { ...(w[ex.exerciseId] || {}), value: change.value, step, type: ex.loadType, at: Date.now() };
-      if (change.reps != null) ex.reps = clampInt(change.reps, 1, 30);
+      if (change.reps != null) { ex.reps = other ? within(change.reps) : clampInt(change.reps, 1, 30); item.reps = ex.reps; }
     } else if (change.field === 'reps') {
+      if (other && within(change.value) <= ex.reps) continue;
       item.before = { reps: ex.reps, repLo: ex.repLo, repHi: ex.repHi };
-      ex.reps = clampInt(change.value, 1, 30);
+      ex.reps = other ? within(change.value) : clampInt(change.value, 1, 30);
+      item.reps = ex.reps;
       ex.repLo = Math.min(ex.repLo, ex.reps);
       ex.repHi = Math.max(ex.repHi, ex.reps);
     } else if (change.field === 'sets') {
@@ -500,9 +509,9 @@ export function undoPlanChange(plan, change, weights = {}) {
     if (it.field === 'load') {
       if (ex.load?.value !== change.value) continue;
       ex.load = it.before.load ? { ...it.before.load } : null;
-      if (change.reps != null && ex.reps === clampInt(change.reps, 1, 30)) ex.reps = it.before.reps;
+      if (change.reps != null && ex.reps === (it.reps ?? clampInt(change.reps, 1, 30))) ex.reps = it.before.reps;
     } else if (it.field === 'reps') {
-      if (ex.reps !== clampInt(change.value, 1, 30)) continue;
+      if (ex.reps !== (it.reps ?? clampInt(change.value, 1, 30))) continue;
       Object.assign(ex, it.before);
     } else if (it.field === 'sets') {
       if (ex.sets !== clampInt(change.value, 1, 6)) continue;

@@ -3,7 +3,9 @@
 
 import { html, useState, useRef, useEffect, useStore, Sheet, Icon, toast, go } from './kit.js';
 import * as store from '../store.js';
-import { EQUIPMENT, PATTERNS, ZONES, LOADING, isAvailable, isListed, machineDetail, machineLabel, sketchForEquipment } from '../domain/catalog.js';
+import { EQUIPMENT, PATTERNS, ZONES, LOADING, isAvailable, isListed, machineDetail, machineLabel, sketchForEquipment, machinesExport } from '../domain/catalog.js';
+import { moveFor } from '../domain/moves.js';
+import { saveFile } from '../platform.js';
 import { Sketch } from './sketch.js';
 import { readEquipment } from '../ai/coach.js';
 import { aiReady, aiName, sourceName } from '../ai/ai.js';
@@ -132,6 +134,12 @@ export function EquipmentScreen() {
     store.set({ equipment: { items, details, custom: eq.custom.filter((c) => c.id !== id) } });
   };
 
+  // The machines as a file, to hand on: with it each one can be looked up at its maker and drawn as it really is.
+  const saveMachines = async () => {
+    const ok = await saveFile(`seria-machines-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(machinesExport(eq, { moveOf: moveFor }), null, 2));
+    toast(ok ? 'Machine list ready to save' : 'Could not save a file from this view');
+  };
+
   return html`<main class="main with-tabs">
     <div class="spread"><div class="stack tight"><p class="eyebrow">Equipment</p><h2>What is available?</h2></div><small>My gym</small></div>
     <button class="row" data-testid="equipment-weights" onClick=${() => go('weights')}>
@@ -155,6 +163,11 @@ export function EquipmentScreen() {
       </div>
       <${MachineInfo} d=${machineDetail(eq, c.id)} />`)}
       ${!mine.length && !eq.custom.length && html`<p class="muted small">No machines yet. Add the ones your gym has and the plan will use them.</p>`}
+      ${(mine.length > 0 || eq.custom.length > 0) && html`<details class="note"><summary>Machines drawn as they really look</summary>
+        <div class="stack tight" style="margin-top:10px">
+          <p class="small muted">The pictures show a machine of the same kind, not yours. To have yours drawn as they are, save this list to a file and hand it to whoever builds the app: it names each machine and its maker, and holds nothing about your training.</p>
+          <button class="cta ghost" data-testid="machines-export" onClick=${saveMachines}>Save the machine list to a file</button>
+        </div></details>`}
     </div>
 
     <div class="stack">

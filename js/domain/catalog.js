@@ -17,6 +17,7 @@ export const EQUIPMENT = [
   { id: 'leg_press', name: 'Leg press', kind: 'machine', zone: ZONES.machines },
   { id: 'leg_extension', name: 'Leg extension', kind: 'machine', zone: ZONES.machines },
   { id: 'leg_curl', name: 'Leg curl', kind: 'machine', zone: ZONES.machines },
+  { id: 'kneeling_leg_curl', name: 'Kneeling leg curl', kind: 'machine', zone: ZONES.machines },
   { id: 'chest_press', name: 'Chest press machine', kind: 'machine', zone: ZONES.machines },
   { id: 'shoulder_press', name: 'Shoulder press machine', kind: 'machine', zone: ZONES.machines },
   { id: 'pec_deck', name: 'Pec deck', kind: 'machine', zone: ZONES.machines },
@@ -104,6 +105,7 @@ export const EXERCISES = [
   e('leg_extension', 'Leg extension', 'knee_ext', ['leg_extension'], 'machine', 1, ['knee']),
   e('db_leg_extension', 'Seated dumbbell leg extension', 'knee_ext', ['dumbbells', 'bench'], 'per_dumbbell', 2, ['knee']),
   e('leg_curl', 'Leg curl', 'knee_flex', ['leg_curl'], 'machine', 1),
+  e('kneeling_leg_curl', 'Kneeling leg curl, one leg at a time', 'knee_flex', ['kneeling_leg_curl'], 'machine', 1.5),
   e('db_leg_curl', 'Lying dumbbell leg curl', 'knee_flex', ['dumbbells', 'bench'], 'per_dumbbell', 2),
   e('cable_leg_curl', 'Standing cable leg curl', 'knee_flex', ['cable'], 'machine', 3),
   e('nordic_curl', 'Nordic hamstring curl', 'knee_flex', [], 'bodyweight', 4, [], true),
@@ -147,6 +149,7 @@ export const KEYWORDS = [
   [['bench press', 'benching', 'bench'], ['bb_bench_press', 'db_bench_press', 'smith_bench_press', 'incline_db_press']],
   [['leg press'], ['leg_press']],
   [['leg extension', 'leg extensions'], ['leg_extension']],
+  [['kneeling leg curl', 'kneeling leg curls', 'kneeling hamstring curl'], ['kneeling_leg_curl']],
   [['leg curl', 'leg curls'], ['leg_curl']],
   [['hip thrust', 'hip thrusts'], ['hip_thrust']],
   [['lat pulldown', 'pulldown', 'pull-down'], ['lat_pulldown']],
@@ -188,7 +191,7 @@ const PATTERN_SKETCH = {
 const BASIC_ORDER = ['rack', 'barbell', 'dumbbells', 'pullup_bar', 'bench'];
 
 // Catalog equipment whose drawing goes by another name.
-const SKETCH_OF = { ab_machine: 'ab' };
+const SKETCH_OF = { ab_machine: 'ab', kneeling_leg_curl: 'leg_curl' };
 
 /** The drawing for a piece of equipment: { id, loading } or null. */
 export function sketchForEquipment(eq, id) {
@@ -318,6 +321,7 @@ const ALIASES = [
   [['lat pulldown', 'lat pull-down', 'lat pull down', 'pulldown machine', 'pull-down machine', 'pulldown', 'lat machine'], ['lat_pulldown']],
   [['leg press'], ['leg_press']],
   [['leg extensions', 'leg extension', 'quad extension'], ['leg_extension']],
+  [['iso-lateral kneeling leg curl', 'iso lateral kneeling leg curl', 'kneeling leg curls', 'kneeling leg curl', 'kneeling hamstring curl', 'kneeling curl'], ['kneeling_leg_curl']],
   [['leg curls', 'leg curl', 'hamstring curl'], ['leg_curl']],
   [['chest press machine', 'machine chest press', 'chest press'], ['chest_press']],
   [['shoulder press machine', 'overhead press machine', 'shoulder press'], ['shoulder_press']],
@@ -536,6 +540,39 @@ export function cleanDetail(m, basis) {
   if (!d.vendor && !d.model && !d.how && !d.isolates) return null;
   for (const k of Object.keys(d)) if (d[k] === '') delete d[k];
   return d;
+}
+
+/**
+ * The machines on the user's list, as a file to hand on: which machine each one
+ * is (maker, model, where that was read), what it trains, how the app draws it
+ * now, and the exercises done on it. It holds nothing about the user or the
+ * training. It is what is needed to look a machine up at its maker and draw it
+ * the way it really is.
+ * @param {object} eq the equipment
+ * @param {{moveOf?: (exercise: object) => string|null, now?: number}} [opts] moveOf: the animation an exercise is shown with
+ */
+export function machinesExport(eq, { moveOf = () => null, now = Date.now() } = {}) {
+  const all = allExercises(eq);
+  const machines = equipmentList(eq).filter((x) => x.kind !== 'basic' && isListed(eq, x.id)).map((x) => {
+    const d = machineDetail(eq, x.id) || {};
+    const look = sketchForEquipment(eq, x.id);
+    const uses = all.filter((ex) => ex.equip.includes(x.id));
+    const pattern = x.pattern || (uses.length && uses.every((ex) => ex.pattern === uses[0].pattern) ? uses[0].pattern : null);
+    return {
+      id: x.id, name: x.name, from_catalog: x.kind === 'machine', available: isAvailable(eq, x.id),
+      trains: pattern ? PATTERNS[pattern] : null, movement: pattern,
+      maker: d.vendor || null, model: d.model || null,
+      loading: d.loading || null, how_it_works: d.how || null, isolates: d.isolates || null, notes: d.notes || null,
+      known_from: d.basis || null, source: d.source || null,
+      drawn_as: look?.id || null,
+      exercises: uses.map((ex) => ({ id: ex.id, name: ex.name, animation: moveOf(ex) })),
+    };
+  });
+  return {
+    app: 'Seria', file: 'machines', version: 1, exported_at: new Date(now).toISOString(),
+    what_this_is: 'The machines of one gym, as the Seria app knows them. Hand this file to Claude Code in the Seria project to have each machine looked up at its maker and drawn the way it really looks. It holds no training data.',
+    machines,
+  };
 }
 
 const sameUrl = (u) => String(u || '').trim().replace(/#.*$/, '').replace(/\/+$/, '').toLowerCase();

@@ -731,6 +731,13 @@ export function setPlanLoad(plan, exerciseId, load) {
   return next;
 }
 
+/** The smallest step of an exercise, in every entry of the plan that has a weight. */
+export function setPlanStep(plan, exerciseId, step) {
+  const next = clone(plan);
+  for (const d of next.days) for (const ex of allEntries(d)) if (ex.exerciseId === exerciseId && ex.load) ex.load.step = step;
+  return next;
+}
+
 /**
  * Every weight the records hold, by exercise. The saved list comes first. What
  * it lacks is filled in from the plan as it stands, then from the last load

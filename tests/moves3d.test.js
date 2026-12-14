@@ -81,7 +81,7 @@ test('3D: both hands stay on the bar, the bar is level, and a mirrored move is m
   for (const id of ['pullup', 'chinup', 'pulldown', 'knee_raise']) {
     for (const t of MOMENTS) { const s = scene3(id, t); const bar = s.prims.find((p) => p.k === 'cyl' && p.m === 'move' && Math.abs(p.a[2] - p.b[2]) > 30); assert.ok(bar, `${id}: no bar`); for (const sd of ['R', 'L']) assert.ok(len(cross(sub(s.fig.J[`grip${sd}`], bar.a), unit(sub(bar.b, bar.a)))) < 0.6, `${id} at ${t}: a hand is off the bar`); }
   }
-  const lopsided = new Set(['split_squat', 'lunge_back', 'step_up', 'leg_curl_cable', 'kickback', 'row_db', 'raise_cable', 'cable_fly']);
+  const lopsided = new Set(['split_squat', 'lunge_back', 'step_up', 'leg_curl_cable', 'leg_curl_kneeling', 'kickback', 'row_db', 'raise_cable', 'cable_fly']);
   each((id, t, s) => {
     if (lopsided.has(id)) return;
     const { J } = s.fig;

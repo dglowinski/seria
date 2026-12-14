@@ -1,6 +1,6 @@
 // The history of one exercise, and of one machine: every time it was done,
 // with the sets, the best set, and a small chart of how the strongest set of
-// each workout has moved. Shown as a screen of its own from the History and
+// each workout has moved, in weight and in reps. Shown as a screen of its own from the History and
 // Equipment tabs, and as a sheet during a workout, so the workout stays put.
 //
 // It stays out of the way: one line ("Last time: ...") where an exercise is
@@ -41,41 +41,65 @@ function deltaText(entry) {
 }
 
 /**
- * The strongest set of each workout, as a line over time. One series, so the
- * title names it and there is no legend. Touch or point at the chart to read a
- * workout; the list under it holds every number.
+ * The strongest set of each workout over time. An exercise with a weight gets
+ * two small charts on one time line: the weight above, the reps of that set
+ * below, each with its own scale. So a month of adding reps at one weight shows
+ * as a climb, not as a flat line. An exercise without a weight has the reps
+ * alone. One series each, so the captions name them and there is no legend.
+ * Touch or point at the chart to read a workout; the list under it holds every
+ * number.
  */
-function Chart({ series, loadType, by }) {
+function Chart({ series, entries, loadType, by }) {
   const pts = series.slice(-POINTS);
   const [pick, setPick] = useState(pts.length - 1);
   if (pts.length < 2) return null;
-  const W = 320; const H = 132; const L = 10; const R = 10; const T = 22; const B = 24;
-  const lo = Math.min(...pts.map((p) => p.value)); const hi = Math.max(...pts.map((p) => p.value));
+  const both = by === 'load'; // weight above, reps below
+  const W = 320; const L = 10; const R = 10; const T = 22;
+  const A = 86; // height of the upper chart's plot
+  const GAP = 34; // room between the two for the lower one's labels
+  const Bh = both ? 40 : 0; // height of the lower chart's plot
+  const H = T + A + (both ? GAP + Bh : 0) + 24;
+  const span = (list) => [Math.min(...list), Math.max(...list)];
+  const [lo, hi] = span(pts.map((p) => p.value));
+  const [rlo, rhi] = span(pts.map((p) => p.reps));
   const x = (i) => L + (i * (W - L - R)) / (pts.length - 1);
-  const y = (v) => (hi === lo ? (T + H - B) / 2 : T + ((hi - v) * (H - T - B)) / (hi - lo));
+  const scale = (top, height, min, max) => (v) => (max === min ? top + height / 2 : top + ((max - v) * height) / (max - min));
+  const y = scale(T, A, lo, hi);
+  const topB = T + A + GAP;
+  const yr = scale(topB, Bh, rlo, rhi);
   const at = Math.min(pick, pts.length - 1);
   const sel = pts[at];
+  const entry = entries.find((e) => e.at === sel.at);
   const unit = (v) => (by === 'reps' ? `${v} reps` : loadText(loadType, v) || `${num(v)}`);
+  const r = (i) => (i === at ? 5.5 : pts.length > 16 ? 3 : 4);
   const near = (e) => {
     const box = e.currentTarget.getBoundingClientRect();
     const px = ((e.clientX - box.left) / box.width) * W;
     setPick(Math.min(pts.length - 1, Math.max(0, Math.round(((px - L) / (W - L - R)) * (pts.length - 1)))));
   };
+  const first = pts[0]; const last = pts[pts.length - 1];
+  const label = `Strongest set of each workout, ${pts.length} workouts: from ${topText(loadType, first, by)} on ${day(first.at)} to ${topText(loadType, last, by)} on ${day(last.at)}`;
   return html`<figure class="chart" data-testid="lift-chart">
-    <figcaption class="small muted">Strongest set of each workout${series.length > pts.length ? `, the last ${pts.length}` : ''}</figcaption>
-    <svg viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${`Strongest set of each workout, ${pts.length} workouts: from ${unit(pts[0].value)} on ${day(pts[0].at)} to ${unit(pts[pts.length - 1].value)} on ${day(pts[pts.length - 1].at)}`}
-      onPointerDown=${near} onPointerMove=${near}>
+    <figcaption class="small muted">Strongest set of each workout${both ? ': weight above, reps below' : ''}${series.length > pts.length ? `, the last ${pts.length}` : ''}</figcaption>
+    <svg viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${label} onPointerDown=${near} onPointerMove=${near}>
       <line class="chart-grid" x1=${L} x2=${W - R} y1=${y(hi)} y2=${y(hi)} />
       ${hi !== lo && html`<line class="chart-grid" x1=${L} x2=${W - R} y1=${y(lo)} y2=${y(lo)} />`}
       <text class="chart-text" x=${L} y=${y(hi) - 6}>${unit(hi)}</text>
       ${hi !== lo && html`<text class="chart-text" x=${W - R} y=${y(lo) - 6} text-anchor="end">${unit(lo)}</text>`}
-      <text class="chart-text" x=${W - R} y=${H - 4} text-anchor="end">${day(pts[pts.length - 1].at)}</text>
-      <text class="chart-text" x=${L} y=${H - 4}>${day(pts[0].at)}</text>
-      <line class="chart-mark" x1=${x(at)} x2=${x(at)} y1=${T - 6} y2=${H - B + 6} />
+      ${both && html`
+        <line class="chart-grid" x1=${L} x2=${W - R} y1=${yr(rhi)} y2=${yr(rhi)} />
+        ${rhi !== rlo && html`<line class="chart-grid" x1=${L} x2=${W - R} y1=${yr(rlo)} y2=${yr(rlo)} />`}
+        <text class="chart-text" data-testid="lift-chart-reps" x=${L} y=${yr(rhi) - 6}>${rhi} reps</text>
+        ${rhi !== rlo && html`<text class="chart-text" x=${W - R} y=${yr(rlo) - 6} text-anchor="end">${rlo} reps</text>`}`}
+      <text class="chart-text" x=${W - R} y=${H - 4} text-anchor="end">${day(last.at)}</text>
+      <text class="chart-text" x=${L} y=${H - 4}>${day(first.at)}</text>
+      <line class="chart-mark" x1=${x(at)} x2=${x(at)} y1=${T - 6} y2=${H - 18} />
       <polyline class="chart-line" points=${pts.map((p, i) => `${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')} />
-      ${pts.map((p, i) => html`<circle class="chart-dot" cx=${x(i)} cy=${y(p.value)} r=${i === at ? 5.5 : pts.length > 16 ? 3 : 4} />`)}
+      ${pts.map((p, i) => html`<circle class="chart-dot" cx=${x(i)} cy=${y(p.value)} r=${r(i)} />`)}
+      ${both && html`<polyline class="chart-line" points=${pts.map((p, i) => `${x(i).toFixed(1)},${yr(p.reps).toFixed(1)}`).join(' ')} />
+        ${pts.map((p, i) => html`<circle class="chart-rep" cx=${x(i)} cy=${yr(p.reps)} r=${r(i)} />`)}`}
     </svg>
-    <p class="small" data-testid="lift-chart-read" aria-live="polite"><b>${day(sel.at)}</b> <span class="muted">·</span> ${topText(loadType, sel, by)}</p>
+    <p class="small" data-testid="lift-chart-read" aria-live="polite"><b>${day(sel.at)}</b> <span class="muted">·</span> ${topText(loadType, sel, by)}${entry && entry.sets.length > 1 ? html` <span class="muted">· all sets: ${setsText(entry)}</span>` : ''}</p>
   </figure>`;
 }
 
@@ -98,7 +122,7 @@ export function ExerciseHistory({ exerciseId, skip = null, links = false }) {
       <div><strong data-testid="lift-times">${stats.times}</strong><small>${stats.times === 1 ? 'workout' : 'workouts'}, since ${day(stats.first)}</small></div>
       <div><strong data-testid="lift-best">${topText(stats.loadType, stats.best, stats.by)}</strong><small>best set, ${day(stats.best.at)}</small></div>
     </div>
-    <${Chart} series=${historySeries(entries)} loadType=${stats.loadType} by=${stats.by} />
+    <${Chart} series=${historySeries(entries)} entries=${entries} loadType=${stats.loadType} by=${stats.by} />
     <div class="stack tight" data-testid="lift-rows">
       ${rows.map((e) => {
         const body = html`<span class="stack tight grow"><b>${setsText(e)}</b>

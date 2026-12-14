@@ -11,10 +11,10 @@ import { recommend, plannedNext, lastTrained, continueFrom, daysBetween, setOrde
 import { KEYWORDS, allExercises, canDo, parseEquipmentText, applyEquipmentRead, applyMachineLookup, machineDetail } from '../domain/catalog.js';
 import {
   WEEKDAYS, WEEKDAY_SHORT, WEEKDAY_NAMES, missingFields, generatePlan, normalizePlan, refreshPlan, fmtMonths,
-  trainingDays, clampMinutes, setPlanLoad, fillOptional, fitPlan, allEntries, knownWeights,
+  trainingDays, clampMinutes, setPlanLoad, setPlanStep, fillOptional, fitPlan, allEntries, knownWeights,
 } from '../domain/planner.js';
 import { inSessionHint, postSessionChanges, equipmentChanges, applyPlanChange, undoPlanChange, withValue, fromAiChanges, ruleSummary, isApplied, catchUp } from '../domain/progression.js';
-import { applyHint, withoutHint, startSession, newActivity, summarize } from '../domain/session.js';
+import { applyHint, withoutHint, startSession, newActivity, summarize, setStep } from '../domain/session.js';
 import { buildSupplements, fromAiSupplements, shortList } from '../domain/supplements.js';
 import * as store from '../store.js';
 import { ask, aiReady, aiSource, aiName, AiError, canLookUp, lookUpMachines } from './ai.js';
@@ -1142,7 +1142,27 @@ export function setWeight(exerciseId, loadType, value, step) {
   const stp = Number(step) > 0 ? Number(step) : 2.5;
   const weights = { ...st.weights, [exerciseId]: { value: v, step: stp, type: loadType, at: Date.now(), by: 'hand' } };
   const inPlan = st.plan?.days.some((d) => allEntries(d).some((ex) => ex.exerciseId === exerciseId));
-  store.set({ weights, ...(inPlan ? { plan: setPlanLoad(st.plan, exerciseId, { value: v, step: stp }) } : {}) });
+  const extra = { weights, ...(inPlan ? { plan: setPlanLoad(st.plan, exerciseId, { value: v, step: stp }) } : {}) };
+  // A workout in progress keeps its own copy of the step, and writes it back with every set saved:
+  // it takes the new one, or the next set would put the old one back.
+  const live = store.activeSession(st);
+  const synced = live ? setStep(live, exerciseId, stp) : null;
+  if (synced && synced !== live) store.putSession(synced, extra); else store.set(extra);
+}
+
+/**
+ * The smallest step of an exercise, changed on its own: what the weights on
+ * record and the plan must take. Returns the parts of the state that change.
+ */
+export function rememberStep(exerciseId, step) {
+  const st = store.getState();
+  const stp = Number(step);
+  if (!(stp > 0)) return {};
+  const out = {};
+  const rec = st.weights[exerciseId];
+  if (rec && rec.step !== stp) out.weights = { ...st.weights, [exerciseId]: { ...rec, step: stp } };
+  if (st.plan?.days.some((d) => allEntries(d).some((ex) => ex.exerciseId === exerciseId && ex.load && ex.load.step !== stp))) out.plan = setPlanStep(st.plan, exerciseId, stp);
+  return out;
 }
 
 /** Remember a weight for an exercise and write it into the plan. */

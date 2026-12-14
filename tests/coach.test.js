@@ -1255,3 +1255,114 @@ test('supplements: with no model connected, the chat writes the plan from the ru
   await userSays('Make it four days a week');
   assert.equal(store.getState().profile.daysPerWeek, 4);
 });
+
+// ---------------------------------------------------------------- one exercise in two sessions, the step, the weight ahead, the machine list
+
+import { postSessionChanges, applyPlanChange, undoPlanChange } from '../js/domain/progression.js';
+import { rememberStep } from '../js/ai/coach.js';
+import { machinesExport } from '../js/domain/catalog.js';
+
+test('progression: a step earned in one session never takes a rep off the same exercise in another', () => {
+  // Cable fly is in two sessions: 9 reps in a range of 8-12 in one, 11 reps in a range of 10-15 in the other.
+  const entry = (key, reps, repLo, repHi) => ({ key, exerciseId: 'cable_fly', name: 'Cable fly', pattern: 'chest_fly', tier: 'accessory', equipment: 'Cable station', zone: 'Cable area', loadType: 'machine', sets: 3, reps, repLo, repHi, restSec: 75, load: { value: 10, step: 2.5 } });
+  const plan = { id: 'p', version: 1, minutes: 60, days: [{ id: 'd1', title: 'A', exercises: [entry('d1e1', 9, 8, 12)] }, { id: 'd2', title: 'B', exercises: [entry('d2e1', 11, 10, 15)] }] };
+  const did = (key, reps, repLo, repHi) => ({ id: 's', startedAt: 1, easePct: 0, exercises: [{ key, exerciseId: 'cable_fly', name: 'Cable fly', loadType: 'machine', repLo, repHi, step: 2.5, sets: [reps, reps, reps].map((r) => ({ status: 'done', planned: { reps: r, load: 10 }, target: { reps: r, load: 10 }, actual: { reps: r, load: 10, rir: null } })) }] });
+  const fly = (p, key) => p.days.flatMap((d) => d.exercises).find((x) => x.key === key);
+
+  // Session A done as planned, 9-9-9: A goes to 10. B, at 11 in its own range, keeps its 11 and its range.
+  const [a] = postSessionChanges(did('d1e1', 9, 8, 12), plan, []);
+  assert.equal(a.field, 'reps'); assert.equal(a.value, 10); assert.deepEqual(a.range, [8, 12]);
+  const afterA = applyPlanChange(plan, a, emptyEquipment(), {});
+  assert.equal(fly(afterA.plan, 'd1e1').reps, 10);
+  assert.equal(fly(afterA.plan, 'd2e1').reps, 11, 'the other session keeps the reps it has reached');
+  assert.deepEqual([fly(afterA.plan, 'd2e1').repLo, fly(afterA.plan, 'd2e1').repHi], [10, 15], 'and its range is not stretched');
+  assert.equal(afterA.touched, 1);
+  const back = undoPlanChange(afterA.plan, { ...a, undo: afterA.undo, status: 'applied' }, {});
+  assert.equal(fly(back.plan, 'd1e1').reps, 9); assert.equal(fly(back.plan, 'd2e1').reps, 11);
+
+  // Session B done as planned, 11-11-11: it is read against its own entry, and goes to 12. A, behind it, comes up inside its range.
+  const [b] = postSessionChanges(did('d2e1', 11, 10, 15), plan, []);
+  assert.equal(b.from, '11 reps'); assert.equal(b.value, 12);
+  const afterB = applyPlanChange(plan, b, emptyEquipment(), {});
+  assert.equal(fly(afterB.plan, 'd2e1').reps, 12);
+  assert.equal(fly(afterB.plan, 'd1e1').reps, 12, 'the same exercise elsewhere follows up, as far as its own range goes');
+  assert.deepEqual([fly(afterB.plan, 'd1e1').repLo, fly(afterB.plan, 'd1e1').repHi], [8, 12]);
+
+  // The top of A's range on every set: the weight goes up everywhere, and each entry starts again at the bottom of its own range.
+  const top = { ...plan, days: [{ ...plan.days[0], exercises: [entry('d1e1', 12, 8, 12)] }, plan.days[1]] };
+  const [c] = postSessionChanges(did('d1e1', 12, 8, 12), top, []);
+  assert.equal(c.field, 'load'); assert.equal(c.value, 12.5); assert.equal(c.reps, 8);
+  const afterC = applyPlanChange(top, c, emptyEquipment(), {});
+  assert.deepEqual([fly(afterC.plan, 'd1e1').reps, fly(afterC.plan, 'd2e1').reps], [8, 10]);
+  assert.deepEqual([fly(afterC.plan, 'd1e1').load.value, fly(afterC.plan, 'd2e1').load.value], [12.5, 12.5]);
+  const backC = undoPlanChange(afterC.plan, { ...c, undo: afterC.undo, status: 'applied' }, afterC.weights);
+  assert.deepEqual([fly(backC.plan, 'd1e1').reps, fly(backC.plan, 'd2e1').reps, fly(backC.plan, 'd2e1').load.value], [12, 11, 10]);
+
+  // A change from before this rule (no range on it) is made as it always was.
+  const old = applyPlanChange(plan, { ...a, range: undefined }, emptyEquipment(), {});
+  assert.equal(fly(old.plan, 'd2e1').reps, 10);
+});
+
+test('workout: the weight for the sets to come and the smallest step can be changed by hand, and the step stays changed', () => {
+  freshApp();
+  let s = startTraining('d1');
+  const key = s.exercises.find((x) => x.exerciseId === 'db_bench_press').key;
+  s = S.goToExercise(s, s.exercises.findIndex((x) => x.key === key));
+  const bench = () => s.exercises.find((x) => x.key === key);
+  assert.equal(bench().step, 2);
+  // Before a set: 22 instead of 20, in steps of 1 from now on.
+  s = S.setLoadAhead(s, 22, 1);
+  store.putSession(s, rememberStep('db_bench_press', 1));
+  assert.ok(bench().sets.every((st) => st.target.load === 22 && st.planned.load === 20), 'the sets to come take the weight; the plan of the day is still on record');
+  assert.equal(bench().step, 1);
+  assert.equal(store.getState().weights.db_bench_press.step, 1);
+  assert.ok(benchIn(store.getState().plan).every((x) => x.load.step === 1 && x.load.value === 20), 'the plan takes the step, and keeps its weight until the workout is judged');
+  assert.ok(S.readLog(s).some((e) => /weight for the sets to come 22, step 1/.test(e.text)));
+  // A set that is already done keeps what was lifted.
+  s = S.finishSet(S.beginSet(s));
+  s = S.setLoadAhead(s, 24, null);
+  assert.deepEqual(bench().sets.map((st) => st.actual?.load ?? st.target.load), [22, 24, 24, 24].slice(0, bench().sets.length));
+  assert.equal(bench().step, 1, 'no step given: it stays');
+  // A suggestion on screen for these sets gives way to the weight set by hand.
+  const hinted = S.applyHint(s, { id: 'h', source: 'rules', changes: [{ id: 'c', exerciseKey: key, field: 'load', value: 18, reason: 'lighter', setIndexes: [1, 2, 3] }] });
+  assert.ok(hinted.hint?.applied);
+  assert.equal(S.setLoadAhead(hinted, 21, null).hint, null);
+
+  // The step changed on the Weights screen while a workout runs reaches the workout, so the next set saved does not put the old one back.
+  store.putSession(s);
+  setWeight('db_bench_press', 'per_dumbbell', 20, 2.5);
+  const live = store.activeSession();
+  assert.equal(live.exercises.find((x) => x.key === key).step, 2.5);
+  assert.ok(S.readLog(live).some((e) => /smallest step now 2.5/.test(e.text)));
+  assert.equal(S.setStep(live, 'db_bench_press', 2.5), live, 'nothing to change, nothing written');
+  assert.deepEqual(rememberStep('db_bench_press', 2.5), {}, 'and nothing to save');
+  assert.deepEqual(rememberStep('db_bench_press', 0), {});
+  // An exercise with no weight on record yet: there is nothing to write the step into, and nothing breaks.
+  assert.deepEqual(rememberStep('no_such_lift', 5), {});
+});
+
+test('equipment: the kneeling leg curl is in the catalog with a move of its own, and the machine list can be saved as a file', () => {
+  const lift = EXERCISES.find((x) => x.id === 'kneeling_leg_curl');
+  assert.ok(lift && lift.pattern === 'knee_flex' && lift.equip[0] === 'kneeling_leg_curl');
+  assert.equal(moveFor(lift), 'leg_curl_kneeling');
+  assert.equal(moveFor({ id: 'ex_cm-9', name: 'Iso-lateral kneeling leg curl', pattern: 'knee_flex' }), 'leg_curl_kneeling', "a gym's own machine by that name is shown kneeling too");
+  assert.equal(moveFor({ id: 'ex_cm-8', name: 'Leg curl', pattern: 'knee_flex' }), 'leg_curl');
+  assert.deepEqual(parseEquipmentText('We have a kneeling leg curl and a leg curl').add.sort(), ['kneeling_leg_curl', 'leg_curl']);
+  assert.equal(sketchForEquipment({ ...emptyEquipment(), items: { kneeling_leg_curl: true } }, 'kneeling_leg_curl').id, 'leg_curl');
+  // One leg works at a time, from straight down to behind the thigh, and the other knee stays put.
+  const a = frameAt('leg_curl_kneeling', 0); const b = frameAt('leg_curl_kneeling', 1);
+  assert.ok(a.length > 5 && JSON.stringify(a) !== JSON.stringify(b));
+
+  let eq = { ...emptyEquipment(), items: { kneeling_leg_curl: true, leg_press: false }, custom: [{ id: 'cm-1', name: 'Iso-lateral leg extension', pattern: 'knee_ext' }] };
+  eq = { ...eq, details: { kneeling_leg_curl: { vendor: 'Hammer Strength', model: 'Iso-Lateral Kneeling Leg Curl', loading: 'plate_loaded', how: 'One leg at a time.', basis: 'web', source: 'https://example.com/klc' } } };
+  const file = machinesExport(eq, { moveOf: moveFor, now: Date.UTC(2026, 11, 14) });
+  assert.equal(file.app, 'Seria'); assert.equal(file.file, 'machines'); assert.equal(file.exported_at, '2026-12-14T00:00:00.000Z');
+  assert.deepEqual(file.machines.map((m) => m.id).sort(), ['cm-1', 'kneeling_leg_curl', 'leg_press'], 'the machines on the list, and none of the free weights');
+  const klc = file.machines.find((m) => m.id === 'kneeling_leg_curl');
+  assert.deepEqual([klc.maker, klc.model, klc.loading, klc.known_from, klc.source, klc.drawn_as, klc.trains, klc.available], ['Hammer Strength', 'Iso-Lateral Kneeling Leg Curl', 'plate_loaded', 'web', 'https://example.com/klc', 'leg_curl', 'Leg curl', true]);
+  assert.deepEqual(klc.exercises, [{ id: 'kneeling_leg_curl', name: 'Kneeling leg curl, one leg at a time', animation: 'leg_curl_kneeling' }]);
+  const own = file.machines.find((m) => m.id === 'cm-1');
+  assert.deepEqual([own.from_catalog, own.movement, own.maker, own.exercises.length, own.exercises[0].animation], [false, 'knee_ext', null, 1, 'leg_extension']);
+  assert.equal(file.machines.find((m) => m.id === 'leg_press').available, false);
+  assert.ok(!/weights|sessions|profile/.test(JSON.stringify(file)), 'nothing about the training');
+});

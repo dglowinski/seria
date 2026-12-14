@@ -388,6 +388,26 @@ export const MOVES = {
     gear: (J, t) => ({ back: [F([[86, 84], [86, 12]], [[76, 84], [104, 84]]), ...stack(97, t, 7), W([84, 79], 3, { z: J.z.foot })], front: [C.at(J.z.foot, [J.ankle, [84, 79]]), D(J.ankle, 2.6, { z: J.z.foot, th: 4.4 })] }),
     d3: { grip: 9, handle: 'y' },
   },
+  // One leg at a time, on a machine such as an iso-lateral kneeling leg curl: the body leans on a pad, the knee of
+  // the leg that rests is on another, and the working leg curls a roller from straight down to behind the thigh.
+  leg_curl_kneeling: {
+    pose: (t) => ({
+      hip: [50, 42], lean: 52, nod: -24, leg: { a: [lerp(181, 178, t), lerp(184, 290, t)] }, leg2: { a: [150, 262] },
+      arm: { to: [80, 41], hint: [0, 1] },
+    }),
+    gear: (J, t) => {
+      const shin = angleOf(sub(J.ankle, J.knee)); const roll = add(add(J.ankle, mul(dir(shin), -2)), mul(dir(shin + 90), 4.2));
+      return {
+        back: [
+          F([[40, 84], [96, 84]], [[62, 84], [62, 66]], [[84, 84], [84, 36]], [[84, 46], [67, 44]]),
+          P([61, 63.5], 14, 5), PA([63, 39.5], 17, 5, 52, { d: 15 }), M([[80, 41], [84, 41]]),
+          ...stack(96, t, 9, 44, 0),
+        ],
+        front: [M.at(J.z.foot, [J.knee, roll]), D(roll, 3.4, { z: J.z.foot, th: 9 })],
+      };
+    },
+    d3: { grip: 16, handle: 'y' },
+  },
   nordic: {
     pose: (t) => {
       const a = lerp(2, 52, t); const hip = add([52, 81], mul(dir(a), B.thigh));
@@ -807,7 +827,7 @@ const BY_ID = {
   hip_thrust: 'hip_thrust', db_glute_bridge: 'glute_bridge',
   db_split_squat: 'split_squat', db_reverse_lunge: 'lunge_back', db_step_up: 'step_up',
   leg_extension: 'leg_extension', db_leg_extension: 'leg_extension_db', leg_curl: 'leg_curl', db_leg_curl: 'leg_curl_db',
-  cable_leg_curl: 'leg_curl_cable', nordic_curl: 'nordic',
+  cable_leg_curl: 'leg_curl_cable', nordic_curl: 'nordic', kneeling_leg_curl: 'leg_curl_kneeling',
   calf_raise_machine: 'calf_machine', db_calf_raise: 'calf_db',
   db_curl: 'curl_db', bb_curl: 'curl_bar', cable_curl: 'curl_cable', hammer_curl: 'curl_hammer',
   cable_pushdown: 'pushdown', db_overhead_triceps: 'triceps_overhead', lying_triceps_ext: 'triceps_lying', close_grip_push_up: 'pushup',
@@ -825,7 +845,7 @@ const BY_PATTERN = {
 };
 const BY_NAME = [
   [/hack/, 'hack_squat'], [/smith/, 'squat_smith'], [/abduct|adduct/, 'abduction'], [/kick/, 'kickback'],
-  [/seated (leg|ham)|(leg|ham)\w* curl.*seated/, 'leg_curl_seated'], [/dip/, 'dips'], [/pull.?up|chin/, 'pullup'],
+  [/seated (leg|ham)|(leg|ham)\w* curl.*seated/, 'leg_curl_seated'], [/kneel\w* (leg|ham)|(leg|ham)\w* curl.*kneel/, 'leg_curl_kneeling'], [/dip/, 'dips'], [/pull.?up|chin/, 'pullup'],
 ];
 
 /**

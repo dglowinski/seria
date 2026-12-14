@@ -27,7 +27,7 @@ import { Motion, MotionNote } from './motion.js';
 import { LastTime, HistorySheet } from './lifts.js';
 import { moveFor } from '../domain/moves.js';
 import { describeChange } from '../domain/progression.js';
-import { afterSetSaved, afterWorkout, rememberWeight } from '../ai/coach.js';
+import { afterSetSaved, afterWorkout, rememberWeight, rememberStep } from '../ai/coach.js';
 import { sourceName } from '../ai/ai.js';
 import { primeAudio, buzz, keepAwake, keepAlive, scheduleBeep, cancelBeep, notify, clearNotifications } from '../platform.js';
 
@@ -87,8 +87,9 @@ function EffortCue({ cue }) {
 }
 
 /** The set just finished, during the rest: nudge the reps, change the weight, say how hard it was, or undo it. */
-function LastSet({ last, onAdjust, onUndo }) {
+function LastSet({ last, onAdjust, onUndo, onStep }) {
   const [showWeight, setShowWeight] = useState(false);
+  const [showStep, setShowStep] = useState(false);
   const { ex, set, setIdx } = last;
   const a = set.actual;
   const step = ex.step || PROGRESSION.defaultStep[ex.loadType];
@@ -112,7 +113,9 @@ function LastSet({ last, onAdjust, onUndo }) {
       <${NumberInput} id="load-done" wide value=${a.load ?? 0} onChange=${(v) => onAdjust({ load: v })} label="Weight used" />
       <button class="step" onClick=${() => onAdjust({ load: (a.load || 0) + step })} aria-label="More weight">+${num(step)}</button>
     </div>
-    <p class="small muted">${LOAD_TYPES[ex.loadType].pick}. The new weight carries to the sets that follow.</p>`}
+    <p class="small muted">${LOAD_TYPES[ex.loadType].pick}. The new weight carries to the sets that follow.
+      <button class="past-more" data-testid="last-step" onClick=${() => setShowStep(!showStep)}>Step ${num(step)} · change</button></p>
+    ${showStep && html`<div class="field"><span>Smallest step you can add</span><${StepPicker} value=${step} onChange=${onStep} id="last-step" /></div>`}`}
   </div>`;
 }
 
@@ -134,6 +137,27 @@ function EditSet({ ex, st, index, onSave, onClose }) {
 }
 
 export function EditSetSheet(props) { return html`<${EditSet} ...${props} />`; }
+
+/** Before a set: the weight for the sets still to come, and the smallest step the equipment allows. */
+function WeightAhead({ ex, set, machine, onSave, onClose }) {
+  const label = loadLabel(ex.loadType, machine);
+  const [value, setValue] = useState(set.target.load ?? 0);
+  const [step, setStep] = useState(ex.step || PROGRESSION.defaultStep[ex.loadType] || 2.5);
+  const round = (v) => Math.max(0, Math.round(v * 100) / 100);
+  return html`<${Sheet} title=${ex.name} onClose=${onClose}>
+    <div class="stack" data-testid="weight-ahead">
+      <div class="field"><span>${ex.loadType === 'bodyweight' ? 'Extra weight, 0 for none (kg)' : `${label.pick}${label.unit ? ` (${label.unit})` : ''}`}</span>
+        <div class="reps">
+          <button class="step" data-testid="ahead-less" onClick=${() => setValue(round(value - step))} aria-label="Less weight">−${num(step)}</button>
+          <${NumberInput} id="ahead-weight" wide value=${value} onChange=${setValue} label="Weight for the sets to come" />
+          <button class="step" data-testid="ahead-more" onClick=${() => setValue(round(value + step))} aria-label="More weight">+${num(step)}</button>
+        </div></div>
+      <div class="field"><span>Smallest step you can add</span><${StepPicker} value=${step} onChange=${setStep} id="ahead-step" /></div>
+      <p class="small muted">The weight is for the sets still to do today. The step is kept for this exercise from now on.</p>
+      <button class="cta" data-testid="ahead-save" onClick=${() => onSave(value, step)}>Save</button>
+    </div>
+  <//>`;
+}
 
 export function Workout() {
   const state = useStore();
@@ -249,9 +273,23 @@ export function Workout() {
   };
 
   const splitPair = () => {
+    cancelBeep();
     put(S.unpair(session));
     setSheet(null);
     toast('One after the other today');
+  };
+
+  // By hand, before a set: another weight for the sets to come, or another smallest step.
+  const saveAhead = (value, step) => {
+    put(S.setLoadAhead(session, value, step), rememberStep(ex.exerciseId, step));
+    setSheet(null);
+    toast('Saved for the sets to come');
+  };
+  // The step alone, changed during the rest, for the exercise whose set was just done.
+  const stepOfLast = (step) => {
+    const L = S.lastSet(session);
+    if (!L || !(step > 0)) return;
+    put(S.setStep(session, L.ex.exerciseId, step), rememberStep(L.ex.exerciseId, step));
   };
 
   // The state is read fresh: a machine named a moment ago in the picker is already in it.
@@ -387,7 +425,7 @@ export function Workout() {
       </header>
       <main class="main with-dock" data-phase="optional">
         <div class="bar" aria-hidden="true"><i style="width:100%"></i></div>
-        ${last && html`<${LastSet} key=${`${last.ex.key}-${last.setIdx}`} last=${last} onAdjust=${adjust}
+        ${last && html`<${LastSet} key=${`${last.ex.key}-${last.setIdx}`} last=${last} onAdjust=${adjust} onStep=${stepOfLast}
           onUndo=${() => { put(S.undoFinish(session)); toast('Set is open again'); }} />`}
         <div class="stack tight">
           <p class="eyebrow">Planned sets done</p>
@@ -452,7 +490,7 @@ export function Workout() {
     <main class="main with-dock" data-phase=${phase}>
       <div class="bar" aria-hidden="true"><i style=${`width:${Math.round(((c.done + c.skipped) / c.total) * 100)}%`}></i></div>
 
-      ${last && html`<${LastSet} key=${`${last.ex.key}-${last.setIdx}`} last=${last} onAdjust=${adjust}
+      ${last && html`<${LastSet} key=${`${last.ex.key}-${last.setIdx}`} last=${last} onAdjust=${adjust} onStep=${stepOfLast}
         onUndo=${() => { cancelBeep(); put(S.undoFinish(session)); toast('Set is open again'); }} />`}
 
       <div class="spread" style="align-items:flex-start">
@@ -461,7 +499,7 @@ export function Workout() {
           ${phase === 'active' && html`<p class="eyebrow">Set in progress</p>`}
           <h3 data-testid="exercise-name">${ex.name}</h3>
           <p class="muted small">${ex.zone} · set ${setIdx + 1} of ${ex.sets.length}${ex.optional ? ' · optional extra' : ''}${ex.added ? ' · added by hand' : ''}${ex.swappedFrom ? ` · swapped in for ${ex.swappedFrom.name}` : ''}${ex.postponed ? ' · put off earlier' : ''}</p>
-          ${mate && html`<p class="small" data-testid="pair-line"><span class="tag good">superset</span> ${inTurns ? `In turns with ${mate.name}: a set here, ${restText(pairRestSec(ex, mate))} rest, a set there.` : `Was in turns with ${mate.name}, which is done. The sets left here keep their own rest.`}</p>`}
+          ${mate && html`<p class="small" data-testid="pair-line"><span class="tag good">superset</span> ${inTurns ? `In turns with ${mate.name}: a set here, ${restText(pairRestSec(ex, mate))} rest, a set there.` : `Was in turns with ${mate.name}, which is done. The sets left here keep their own rest.`}${inTurns && html`<button class="past-more" data-testid="split-pair" onClick=${() => setSheet('split')}>Split</button>`}</p>`}
           ${waiting && session.easePct > 0 && c.done + c.skipped === 0 && html`<p class="small muted" data-testid="eased">Loads are ${session.easePct}% lighter today to ease back in. The plan keeps its numbers.</p>`}
           ${waiting && firstOfExercise && html`<p class="muted small">${ex.equipment} · ${ex.sets.length} sets · rest ${inTurns ? `${restText(pairRestSec(ex, mate))} after each set` : restText(ex.restSec)}</p>`}
         </div>
@@ -507,6 +545,7 @@ export function Workout() {
 
       ${waiting && html`<div class="chips">
         <button class="chip" data-testid="busy" onClick=${() => setSheet('busy')}>Machine busy? Not now</button>
+        ${!needW && html`<button class="chip" data-testid="weight-ahead-open" onClick=${() => setSheet('weight')}>Weight and step</button>`}
         <button class="chip" onClick=${() => move(S.skipSet(session))}>Skip set</button>
         <button class="chip" data-testid="more" onClick=${() => setSheet('more')}>Add a set or an exercise</button>
       </div>`}
@@ -545,6 +584,14 @@ export function Workout() {
         <p class="small muted">Any exercise your equipment allows, or a machine that is not on your list yet.</p>
       </div>
       <button class="cta danger" data-testid="drop" onClick=${() => { setSheet(null); move(S.dropExercise(session)); toast(`${ex.name} dropped for today`); }}>Drop it for today</button>
+    <//>`}
+
+    ${sheet === 'weight' && html`<${WeightAhead} key=${ex.key} ex=${ex} set=${set} machine=${machine} onSave=${saveAhead} onClose=${() => setSheet(null)} />`}
+
+    ${sheet === 'split' && mate && html`<${Sheet} title="Split this superset?" onClose=${() => setSheet(null)}>
+      <p class="small muted">${ex.name} and ${mate.name} are done in turns. Split, each is done on its own today, one after the other, with its usual rests. The plan keeps the superset.</p>
+      <button class="cta" data-testid="split-pair-yes" onClick=${splitPair}>Split for today</button>
+      <button class="cta ghost" onClick=${() => setSheet(null)}>Keep the superset</button>
     <//>`}
 
     ${sheet === 'swap' && html`<${ExercisePicker} title="Do something else instead" label="Use" exclude=${inWorkout} like=${ex.pattern}

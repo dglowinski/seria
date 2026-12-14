@@ -118,6 +118,36 @@ export function setStartingWeight(session, value, step, now = Date.now()) {
 }
 
 /**
+ * Set by hand, before a set: the weight for the sets still to come of the
+ * exercise on screen, and the smallest step its equipment allows. Sets already
+ * done keep what was lifted. A suggestion on screen for these sets gives way.
+ */
+export function setLoadAhead(session, value, step, now = Date.now()) {
+  const s = clone(session);
+  const { ex } = current(s);
+  if (!ex) return session;
+  if (Number(step) > 0) ex.step = Number(step);
+  if (s.hint?.changes?.some((c) => c.exerciseKey === ex.key)) s.hint = null;
+  if (value != null && Number.isFinite(Number(value))) {
+    const v = Math.max(0, Math.round(Number(value) * 100) / 100);
+    for (const st of ex.sets) if (st.status === 'pending') { st.target.load = v; st.note = null; }
+    if (s.draft) s.draft.load = v;
+  }
+  ev(s, now, 'weight_ahead', ex.key, value ?? null, ex.step);
+  return touch(s, now);
+}
+
+/** The smallest step of an exercise, changed while its workout runs. The workout writes it back with every set saved. */
+export function setStep(session, exerciseId, step, now = Date.now()) {
+  const stp = Number(step);
+  if (!(stp > 0) || !session.exercises.some((ex) => ex.exerciseId === exerciseId && ex.step !== stp)) return session;
+  const s = clone(session);
+  for (const ex of s.exercises) if (ex.exerciseId === exerciseId) ex.step = stp;
+  ev(s, now, 'step', exerciseId, stp);
+  return touch(s, now);
+}
+
+/**
  * Start the set. `auto` marks a set that began by itself when the rest ran out.
  * The set remembers when it started and how long the rest before it really was.
  */
@@ -854,6 +884,8 @@ export function readLog(s) {
     else if (type === 'jump') text = `Moved to ${name(d[0])}`;
     else if (type === 'swap') text = 'Exercise swapped for another';
     else if (type === 'weight') text = `${name(d[0])}: starting weight ${d[1]}, step ${d[2]}`;
+    else if (type === 'weight_ahead') text = `${name(d[0])}: weight for the sets to come ${d[1] ?? 'as it was'}, step ${d[2]}`;
+    else if (type === 'step') text = `${s.exercises.find((x) => x.exerciseId === d[0])?.name || 'Exercise'}: smallest step now ${d[1]}`;
     else if (type === 'edit') text = `${setOf(d[0], d[1])} corrected by hand`;
     else if (type === 'hint_apply') text = `Targets changed for the sets to come (${d[0] === 'rules' ? 'training rules' : d[0]})`;
     else if (type === 'hint_undo') text = 'That change was undone';
