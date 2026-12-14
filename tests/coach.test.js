@@ -92,6 +92,9 @@ test('prompt: schema is strict everywhere and requests carry the mode and rules 
     for (const k of ['minimum', 'maximum', 'minLength', 'maxLength', 'multipleOf']) assert.ok(!(k in s), `unsupported keyword ${k}`);
   };
   walk(OUTPUT_SCHEMA);
+  // Claude turns a request down when the answer format has more than 16 fields that may be null.
+  const unions = (s) => (s.anyOf ? 1 + s.anyOf.reduce((n, x) => n + unions(x), 0) : Array.isArray(s.type) ? 1 : s.type === 'object' ? Object.values(s.properties).reduce((n, x) => n + unions(x), 0) : s.type === 'array' ? unions(s.items) : 0);
+  assert.ok(unions(OUTPUT_SCHEMA) <= 12, `${unions(OUTPUT_SCHEMA)} fields that may be null; Claude takes 16 at most, and 12 leaves room`);
   assert.ok(SYSTEM_PROMPT.includes('Training rules library, version'));
   assert.ok(!/\d{13}/.test(SYSTEM_PROMPT), 'no timestamps in the cached system text');
   const profile = { ...emptyProfile(), goal: 'strength', months: 12, daysPerWeek: 3, minutes: 50 };
@@ -598,6 +601,7 @@ test('pairs: the switch re-pairs the saved plan, the reader knows the words, and
   assert.equal(parseProfile('three times a week').patch.pairs, undefined);
   assert.equal(mergeAiProfile(emptyProfile(), { pair_exercises: true }, emptyEquipment()).pairs, true);
   assert.equal(mergeAiProfile({ ...emptyProfile(), pairs: true }, { pair_exercises: null }, emptyEquipment()).pairs, true, 'left alone when the model says nothing');
+  assert.equal(mergeAiProfile({ ...emptyProfile(), limitations: 'Sore left knee' }, { limitations: '', preferences: '' }, emptyEquipment()).limitations, 'Sore left knee', 'an empty text from the model keeps what is on record');
 
   // The model: the rules, the switch, and the pairs of the plan and of a workout.
   assert.match(SYSTEM_PROMPT, /\[PAR-1\]/); assert.match(SYSTEM_PROMPT, /\[PAR-2\]/); assert.match(SYSTEM_PROMPT, /pair_exercises/);

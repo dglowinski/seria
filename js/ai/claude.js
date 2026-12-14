@@ -84,7 +84,7 @@ export async function askClaudeApi(userText, { effort, signal, timeoutMs }) {
 }
 
 export async function askViewer(userText, { tier, signal }) {
-  const input = `${SYSTEM_PROMPT}\n\n---\nRequest data (JSON):\n${userText}\n\n---\nReply with only one JSON object, no other text, that matches this JSON Schema exactly (every field present, null or [] where a part does not apply):\n${JSON.stringify(OUTPUT_SCHEMA)}`;
+  const input = `${SYSTEM_PROMPT}\n\n---\nRequest data (JSON):\n${userText}\n\n---\nReply with only one JSON object, no other text, that matches this JSON Schema exactly (every field present; null, "" or [] where a part does not apply, as the field allows):\n${JSON.stringify(OUTPUT_SCHEMA)}`;
   try {
     return await runtime.sample.json(input, { modelTier: tier, cache: false, signal });
   } catch (e) {

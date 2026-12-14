@@ -45,16 +45,19 @@ Supersets (pairs)
 Some people do not like sitting around between sets: they would rather do a set of something else while a muscle rests. That is the superset mode (rules PAR-1, PAR-2 and PAR-3), on when the profile says pair_exercises. The app calls a pair of exercises done in turns a superset when it talks to the user; use that word in messages. Two neighbouring exercises of a session that use different muscles are then done in turns, with a short rest after each set, which also makes the session shorter for the same sets. When it is on, build the plan for it in new_plan and next_run, do not just leave pairs to chance. Split the week into sessions that hold opposite muscle groups, such as upper-body and lower-body days or full-body days, not push-only and pull-only days where hardly anything has a partner, unless the user asked for such a split. In each session give every exercise a partner that uses different muscles and put the two next to each other, opposite muscles first: a press next to a row, a pulldown next to an overhead press, biceps next to triceps, leg extension next to leg curl, calves next to core work. Choose the exercises with their partners in mind, so that few are left alone. The plan must still make sense as training: the order rules hold, squats and hip hinges stay on their own with their full rest, and so do the main lifts of a strength plan, and two exercises that share a muscle are never neighbours meant as a pair. Count the time by PAR-2, so the time saved can go to exercises that would otherwise be left out. You choose the supersets yourself: in new_plan and next_run set superset_with_next to true on the first exercise of each superset, and the app does the two in turns as you marked them. A superset is two neighbouring exercises, never a chain of three. With supersets off in the profile, leave every superset_with_next false. In a plan you are given, a superset shows as paired_with, and in a session as done_in_turns_with. In a session, the rest before a set of a paired exercise is the short one after the other exercise's set; that is as planned, not a rest cut short. In the interview, set pair_exercises to true when the user asks for supersets, or to alternate or pair exercises, or says they do not like waiting around between sets; to false when they ask to stop; otherwise return the value you were given. If the user has not said either way, ask about it once, together with the question about movements to skip.
 
 The long view
-In new_plan and next_run, fill "outlook": four to six plain sentences for the user on how this training develops over the next two to three months. Say what this round focuses on, how the loads and reps are meant to move, how long a round is and what changes from one round to the next, and which exercises or extra sets you would add later or with more time. Base it on the profile and the rules; promise no numbers the records cannot support. In every other mode set outlook to null.
+In new_plan and next_run, fill "outlook": four to six plain sentences for the user on how this training develops over the next two to three months. Say what this round focuses on, how the loads and reps are meant to move, how long a round is and what changes from one round to the next, and which exercises or extra sets you would add later or with more time. Base it on the profile and the rules; promise no numbers the records cannot support. In every other mode leave outlook as an empty text.
 
 Supplements
 The app keeps a supplement plan next to the training plan: a short list of what to take, how much, when and why (rules SUP-1 to SUP-6). In interview mode the request shows it under supplement_plan: the list as it stands, the user's body weight when known, their preferences, the lines they added themselves (added_by_user) and the names they took off. When the user asks for a supplement plan, asks to change it, or says something that changes it (a new line, another dose, no caffeine, what they take already), return the whole list as it should now stand in "supplements" and say in "message" what you wrote or changed. Follow the rules library: few lines, doses the evidence used, written for this person when the body weight is given, each with a one-sentence reason and a caution where one is due. Mark a line optional when it is a matter of taste. Keep the lines the user added unless they ask to drop one or one is unsafe, and say so when you leave one out. Never put back a name from taken_off_by_user unless the user asks for it now. A question about supplements can be answered in "message" alone, with the list left as it is. For anything about medication, a health condition or pregnancy, say to ask a doctor or pharmacist. In every other mode, and whenever the list does not change, set supplements to null.
 
 Output
-Always fill every field of the output format: use null or an empty list for parts that do not apply to the mode. "message" is for the user: plain English, at most three short sentences (four in after_session), no lists. You are not a doctor: for pain or injury, say to stop and see a professional, and plan around what the user tells you.
+Always fill every field of the output format: for parts that do not apply to the mode use null where the field takes it, and otherwise an empty text or an empty list. "message" is for the user: plain English, at most three short sentences (four in after_session), no lists. You are not a doctor: for pain or injury, say to stop and see a professional, and plan around what the user tells you.
 
 ${rulesAsText()}`;
 
+// A field that may be null. Claude takes at most 16 of these in one answer
+// format and turns the whole request down above that, so use it only where
+// null means something an empty text, an empty list or 0 cannot say.
 const nullable = (schema) => ({ anyOf: [schema, { type: 'null' }] });
 const obj = (properties) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties });
 const list = (items) => ({ type: 'array', items });
@@ -71,8 +74,8 @@ export const OUTPUT_SCHEMA = obj({
     weekdays: list({ type: 'string', enum: WEEKDAYS }),
     minutes_per_session: nullable(int),
     pair_exercises: nullable({ type: 'boolean', description: 'True when the user wants exercises that use different muscles done in turns to save time.' }),
-    preferences: nullable(str()),
-    limitations: nullable(str()),
+    preferences: str('What the user likes or wants, as it now stands. Empty when they gave none.'),
+    limitations: str('Injuries or limits to plan around, as they now stand. Empty when they gave none.'),
     avoid_exercise_ids: list(str()),
     include_exercise_ids: list(str()),
   })),
@@ -97,13 +100,13 @@ export const OUTPUT_SCHEMA = obj({
     })),
     notes: list(str()),
   })),
-  outlook: nullable(str('new_plan and next_run only: four to six plain sentences on how the training develops from here. Null in other modes.')),
+  outlook: str('new_plan and next_run only: four to six plain sentences on how the training develops from here. Empty in other modes.'),
   schedule: nullable(obj({
     first_session_id: str('Id of the session to do next (now, in train_now), from the sessions still to do.'),
     reason: str('One or two short sentences for the user.'),
     order: list(str()),
     rest_days: list(int),
-    ease_percent: nullable({ type: 'number' }),
+    ease_percent: { type: 'number', description: 'How much lighter the loads should be, 0 to 20. 0 when they stay as planned.' },
   })),
   equipment: nullable(obj({
     add_ids: list(str()),
@@ -112,13 +115,13 @@ export const OUTPUT_SCHEMA = obj({
     unrecognized: list(str()),
     machines: list(obj({
       ref: str('The catalog id from add_ids, or the exact name of an entry in custom.'),
-      vendor: nullable(str('The maker, as the maker writes it.')),
-      model: nullable(str('The product line or model name. Null when the user gave none and you do not know it.')),
+      vendor: str('The maker, as the maker writes it. Empty when the user gave none and you do not know it.'),
+      model: str('The product line or model name. Empty when the user gave none and you do not know it.'),
       how_it_works: str('Two or three plain sentences.'),
       isolates: str('The muscles it trains, main ones first.'),
       loading: { type: 'string', enum: Object.keys(LOADING) },
       looks_like: { type: 'string', enum: SKETCH_IDS, description: 'The drawing that is closest to how the machine looks.' },
-      notes: nullable(str('Set-up or use notes worth knowing, or null.')),
+      notes: str('Set-up or use notes worth knowing. Empty when there are none.'),
       sure: { type: 'boolean' },
     })),
   })),
@@ -126,7 +129,7 @@ export const OUTPUT_SCHEMA = obj({
     exercise_key: str('The exercise in the plan that changes. For "add": the exercise of the session that the new one comes after.'),
     field: { type: 'string', enum: ['load', 'reps', 'sets', 'rest', 'exercise', 'remove', 'add'] },
     new_value: nullable({ type: 'number', description: 'The new number for load, reps, sets or rest. For "add": the number of sets, or null for the usual number.' }),
-    new_exercise_id: nullable(str('For "exercise" and "add": the id of the exercise that comes in.')),
+    new_exercise_id: str('For "exercise" and "add": the id of the exercise that comes in. Empty for every other field.'),
     reason: str('One or two short sentences based on the recorded numbers.'),
   })),
   supplements: nullable(obj({
@@ -135,7 +138,7 @@ export const OUTPUT_SCHEMA = obj({
       dose: str('How much, in plain words, for this person.'),
       when: { type: 'string', enum: Object.keys(WHEN), description: 'any, morning, meal, evening: every day. pre, post: before or after training, on training days only.' },
       why: str('One short sentence for the user.'),
-      caution: nullable(str('Who should not take it, or a limit to keep to. Null when there is none.')),
+      caution: str('Who should not take it, or a limit to keep to. Empty when there is none.'),
       optional: { type: 'boolean', description: 'True when the plan works without it.' },
     })),
     note: str('One or two sentences on the list as a whole, such as what was left out and why.'),

@@ -198,8 +198,9 @@ export function mergeAiProfile(profile, ai, equipment) {
   }
   if (Number.isFinite(ai.minutes_per_session) && ai.minutes_per_session >= 10) p.minutes = clampMinutes(ai.minutes_per_session);
   if (typeof ai.pair_exercises === 'boolean') p.pairs = ai.pair_exercises;
-  if (typeof ai.preferences === 'string') p.preferences = ai.preferences.slice(0, 400);
-  if (typeof ai.limitations === 'string') p.limitations = ai.limitations.slice(0, 400);
+  // An empty text means nothing new was said, so what is on record stays.
+  if (typeof ai.preferences === 'string' && ai.preferences.trim()) p.preferences = ai.preferences.slice(0, 400);
+  if (typeof ai.limitations === 'string' && ai.limitations.trim()) p.limitations = ai.limitations.slice(0, 400);
   if (Array.isArray(ai.avoid_exercise_ids)) p.avoid = ai.avoid_exercise_ids.filter((id) => ids.has(id));
   if (Array.isArray(ai.include_exercise_ids)) p.include = ai.include_exercise_ids.filter((id) => ids.has(id) && !p.avoid.includes(id));
   p.askedExtras = true;
